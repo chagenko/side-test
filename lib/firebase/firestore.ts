@@ -1,0 +1,131 @@
+import {
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  collection,
+  query,
+  orderBy,
+  limit,
+  getDocs,
+  serverTimestamp,
+} from 'firebase/firestore';
+import { db } from './config';
+import type {
+  UserProfile,
+  DailyReading,
+  GenericHoroscope,
+  JournalEntry,
+  NatalChart,
+  Transit,
+  ZodiacSign,
+} from '../../types';
+
+// Remove undefined values so Firestore doesn't throw on invalid field values
+function stripUndefined<T extends object>(obj: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(obj).filter(([, v]) => v !== undefined),
+  ) as Partial<T>;
+}
+
+// ─── User Profile ─────────────────────────────────────────────────────────────
+
+export async function getUserProfile(userId: string): Promise<UserProfile | null> {
+  const snap = await getDoc(doc(db, 'users', userId));
+  return snap.exists() ? (snap.data() as UserProfile) : null;
+}
+
+export async function setUserProfile(
+  userId: string,
+  profile: Partial<UserProfile>,
+): Promise<void> {
+  await setDoc(
+    doc(db, 'users', userId),
+    { ...stripUndefined(profile), updatedAt: serverTimestamp() },
+    { merge: true },
+  );
+}
+
+// ─── Natal Chart ──────────────────────────────────────────────────────────────
+
+export async function getNatalChart(userId: string): Promise<NatalChart | null> {
+  try {
+    const snap = await getDoc(doc(db, 'users', userId, 'chart', 'natal'));
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    // Guard: positions must be an array (old Record format from previous CF version returns {})
+    if (!data || !Array.isArray(data.positions)) return null;
+    return data as NatalChart;
+  } catch {
+    return null;
+  }
+}
+
+export async function setNatalChart(userId: string, chart: NatalChart): Promise<void> {
+  await setDoc(doc(db, 'users', userId, 'chart', 'natal'), chart);
+}
+
+// ─── Readings ─────────────────────────────────────────────────────────────────
+
+export async function getDailyReading(
+  userId: string,
+  date: string,
+): Promise<DailyReading | null> {
+  const snap = await getDoc(doc(db, 'users', userId, 'readings', date));
+  return snap.exists() ? (snap.data() as DailyReading) : null;
+}
+
+export async function getGenericHoroscope(
+  sign: ZodiacSign,
+  date: string,
+): Promise<GenericHoroscope | null> {
+  const snap = await getDoc(doc(db, 'horoscopes', `${date}_${sign}`));
+  return snap.exists() ? (snap.data() as GenericHoroscope) : null;
+}
+
+// ─── Transits ─────────────────────────────────────────────────────────────────
+
+export async function getTransits(userId: string, date: string): Promise<Transit[]> {
+  const snap = await getDoc(doc(db, 'users', userId, 'transits', date));
+  return snap.exists() ? (snap.data()?.transits ?? []) : [];
+}
+
+// ─── Journal ──────────────────────────────────────────────────────────────────
+
+export async function getJournalEntries(
+  userId: string,
+  limitCount = 20,
+): Promise<JournalEntry[]> {
+  const q = query(
+    collection(db, 'users', userId, 'journal'),
+    orderBy('createdAt', 'desc'),
+    limit(limitCount),
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map(d => d.data() as JournalEntry);
+}
+
+export async function saveJournalEntry(
+  userId: string,
+  entry: JournalEntry,
+): Promise<void> {
+  await setDoc(doc(db, 'users', userId, 'journal', entry.id), stripUndefined(entry));
+}
+
+export async function deleteJournalEntry(
+  userId: string,
+  entryId: string,
+): Promise<void> {
+  await deleteDoc(doc(db, 'users', userId, 'journal', entryId));
+}
+
+// ─── GDPR ─────────────────────────────────────────────────────────────────────
+
+export async function deleteUserData(userId: string): Promise<void> {
+  // Triggers the Cloud Function for cascading deletion of sub-collections
+  await setDoc(
+    doc(db, 'users', userId, '_meta', 'deleteRequest'),
+    { requestedAt: serverTimestamp() },
+  );
+}
