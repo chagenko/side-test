@@ -5,9 +5,132 @@ import type { ReadingContent } from '../types';
 interface Props {
   reading: ReadingContent;
   isPremium: boolean;
+  onUnlockPremium?: () => void;
 }
 
-export function ReadingCard({ reading, isPremium }: Props) {
+const SECTION_HEADER_STYLE_FREE = {
+  fontFamily: 'Inter-SemiBold' as const,
+  fontSize: 11,
+  color: colors.fog,
+  letterSpacing: 2,
+  textTransform: 'uppercase' as const,
+  marginBottom: 6,
+};
+
+const SECTION_HEADER_STYLE_PREMIUM = {
+  ...SECTION_HEADER_STYLE_FREE,
+  color: colors.twilight,
+};
+
+// Placeholder text used for blurred locked cards
+const LOCKED_PLACEHOLDERS: { label: string; teaser: string; blurText: string }[] = [
+  {
+    label: 'Relationships',
+    teaser: 'How Venus and the 7th house are shaping your connections today.',
+    blurText: 'Venus moves through your chart today activating the area of partnerships and deep connection. There is an invitation to be more vulnerable than usual, to let someone see the parts of you that usually stay hidden. A conversation you have been avoiding may carry unexpected warmth.',
+  },
+  {
+    label: 'Career & Purpose',
+    teaser: 'What Saturn and the 10th house are asking of you right now.',
+    blurText: 'Saturn casts a steady eye on your ambitions today, asking you to build something that lasts rather than something that impresses. The pressure you feel is not punishment — it is your future self asking you to take one deliberate step forward. Choose depth over speed.',
+  },
+  {
+    label: 'Your Inner World',
+    teaser: 'The emotional undercurrent your Moon sign is running today.',
+    blurText: 'Your Moon sign colours everything today with a particular emotional texture. Neptune softens the edges of reality and invites you inward. What you call confusion may actually be intuition gathering itself. Trust the images and feelings arriving in quiet moments.',
+  },
+];
+
+function LockedSectionCard({
+  label,
+  teaser,
+  blurText,
+  onUnlock,
+}: {
+  label: string;
+  teaser: string;
+  blurText: string;
+  onUnlock?: () => void;
+}) {
+  return (
+    <View
+      style={{
+        backgroundColor: colors.cloud,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderStyle: 'dashed',
+        borderColor: colors.mist,
+        padding: 16,
+        gap: 8,
+        overflow: 'hidden',
+      }}
+    >
+      <Text style={SECTION_HEADER_STYLE_FREE}>{label}</Text>
+
+      {/* Blurred placeholder text — very low opacity, takes real space */}
+      <Text
+        style={{
+          fontFamily: 'Inter-Regular',
+          fontSize: 15,
+          color: colors.night,
+          lineHeight: 25,
+          opacity: 0.12,
+        }}
+        numberOfLines={4}
+      >
+        {blurText}
+      </Text>
+
+      {/* Overlay centered over the blurred text */}
+      <View
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 6,
+          paddingHorizontal: 20,
+          paddingTop: 32,
+        }}
+      >
+        <Text style={{ fontSize: 18 }}>🔒</Text>
+        <Text
+          style={{
+            fontFamily: 'Inter-Regular',
+            fontSize: 12,
+            color: colors.dusk,
+            textAlign: 'center',
+            lineHeight: 18,
+          }}
+        >
+          {teaser}
+        </Text>
+        <Pressable
+          onPress={onUnlock}
+          style={({ pressed }) => ({
+            marginTop: 4,
+            opacity: pressed ? 0.75 : 1,
+          })}
+        >
+          <Text
+            style={{
+              fontFamily: 'Inter-SemiBold',
+              fontSize: 13,
+              color: colors.twilight,
+            }}
+          >
+            Unlock with Premium →
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+export function ReadingCard({ reading, isPremium, onUnlockPremium }: Props) {
   return (
     <View style={{ backgroundColor: colors.cloud, borderRadius: 12, padding: 20, gap: 16 }}>
       {/* Premium badge */}
@@ -27,7 +150,7 @@ export function ReadingCard({ reading, isPremium }: Props) {
 
       {/* Energy */}
       <View>
-        <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 10, color: colors.fog, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 6 }}>
+        <Text style={isPremium ? SECTION_HEADER_STYLE_PREMIUM : SECTION_HEADER_STYLE_FREE}>
           Energy
         </Text>
         <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, lineHeight: 25 }}>
@@ -37,13 +160,57 @@ export function ReadingCard({ reading, isPremium }: Props) {
 
       {/* Focus */}
       <View>
-        <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 10, color: colors.fog, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 6 }}>
+        <Text style={isPremium ? SECTION_HEADER_STYLE_PREMIUM : SECTION_HEADER_STYLE_FREE}>
           Focus
         </Text>
         <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, lineHeight: 25 }}>
           {reading.focus}
         </Text>
       </View>
+
+      {/* Life-area sections: premium shows real content, free shows locked cards */}
+      {isPremium ? (
+        <>
+          {reading.relationships && (
+            <View>
+              <Text style={SECTION_HEADER_STYLE_PREMIUM}>Relationships</Text>
+              <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, lineHeight: 25 }}>
+                {reading.relationships}
+              </Text>
+            </View>
+          )}
+
+          {reading.career && (
+            <View>
+              <Text style={SECTION_HEADER_STYLE_PREMIUM}>Career & Purpose</Text>
+              <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, lineHeight: 25 }}>
+                {reading.career}
+              </Text>
+            </View>
+          )}
+
+          {reading.innerWorld && (
+            <View>
+              <Text style={SECTION_HEADER_STYLE_PREMIUM}>Your Inner World</Text>
+              <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, lineHeight: 25 }}>
+                {reading.innerWorld}
+              </Text>
+            </View>
+          )}
+        </>
+      ) : (
+        <>
+          {LOCKED_PLACEHOLDERS.map((p) => (
+            <LockedSectionCard
+              key={p.label}
+              label={p.label}
+              teaser={p.teaser}
+              blurText={p.blurText}
+              onUnlock={onUnlockPremium}
+            />
+          ))}
+        </>
+      )}
 
       {/* Do This / Avoid This */}
       <View style={{ flexDirection: 'row', gap: 10 }}>

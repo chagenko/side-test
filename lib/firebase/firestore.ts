@@ -20,6 +20,8 @@ import type {
   NatalChart,
   Transit,
   ZodiacSign,
+  WeeklyReading,
+  UpcomingTransit,
 } from '../../types';
 
 // Remove undefined values so Firestore doesn't throw on invalid field values
@@ -84,10 +86,25 @@ export async function getGenericHoroscope(
   return snap.exists() ? (snap.data() as GenericHoroscope) : null;
 }
 
+// ─── Readings — Weekly ────────────────────────────────────────────────────────
+
+export async function getWeeklyReading(
+  userId: string,
+  weekKey: string,
+): Promise<WeeklyReading | null> {
+  const snap = await getDoc(doc(db, 'users', userId, 'readings', weekKey));
+  return snap.exists() ? (snap.data() as WeeklyReading) : null;
+}
+
 // ─── Transits ─────────────────────────────────────────────────────────────────
 
 export async function getTransits(userId: string, date: string): Promise<Transit[]> {
   const snap = await getDoc(doc(db, 'users', userId, 'transits', date));
+  return snap.exists() ? (snap.data()?.transits ?? []) : [];
+}
+
+export async function getUpcomingTransits(userId: string): Promise<UpcomingTransit[]> {
+  const snap = await getDoc(doc(db, 'users', userId, 'transits', 'upcoming'));
   return snap.exists() ? (snap.data()?.transits ?? []) : [];
 }
 

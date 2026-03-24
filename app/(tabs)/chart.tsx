@@ -1,4 +1,5 @@
 import { ScrollView, View, Text, ActivityIndicator, Pressable } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useEffect, useState, useCallback } from 'react';
 import { httpsCallable } from 'firebase/functions';
@@ -8,8 +9,71 @@ import { functions } from '../../lib/firebase/config';
 import { ChartWheel } from '../../components/ChartWheel';
 import { PlanetCard } from '../../components/PlanetCard';
 import { PaywallModal } from '../../components/PaywallModal';
-import { colors } from '../../constants/colors';
-import type { NatalChart } from '../../types';
+import { colors, gradients } from '../../constants/colors';
+import {
+  getBigThreeInterpretation,
+  getAspectDescription,
+} from '../../constants/interpretations';
+import type { NatalChart, PlanetPosition, AspectType } from '../../types';
+
+// ── Aspect calculation (shared with ChartWheel) ───────────────────────────────
+
+const SIGN_ORDER_LOWER = [
+  'aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo',
+  'libra', 'scorpio', 'sagittarius', 'capricorn', 'aquarius', 'pisces',
+];
+
+function toLongitude(sign: string, degree: number): number {
+  const idx = SIGN_ORDER_LOWER.indexOf(sign.toLowerCase());
+  return (idx < 0 ? 0 : idx) * 30 + degree;
+}
+
+interface ChartAspect {
+  planet1: string;
+  planet2: string;
+  type: AspectType;
+}
+
+const ASPECT_DEFS: { type: AspectType; angle: number; orb: number }[] = [
+  { type: 'conjunction', angle: 0,   orb: 8 },
+  { type: 'sextile',     angle: 60,  orb: 6 },
+  { type: 'square',      angle: 90,  orb: 7 },
+  { type: 'trine',       angle: 120, orb: 8 },
+  { type: 'opposition',  angle: 180, orb: 8 },
+];
+
+function calcAspects(positions: PlanetPosition[]): ChartAspect[] {
+  const result: ChartAspect[] = [];
+  for (let i = 0; i < positions.length; i++) {
+    for (let j = i + 1; j < positions.length; j++) {
+      const l1 = toLongitude(positions[i].sign, positions[i].degree);
+      const l2 = toLongitude(positions[j].sign, positions[j].degree);
+      const diff = Math.abs(l1 - l2);
+      const ang = diff > 180 ? 360 - diff : diff;
+      for (const def of ASPECT_DEFS) {
+        if (Math.abs(ang - def.angle) <= def.orb) {
+          result.push({ planet1: positions[i].planet, planet2: positions[j].planet, type: def.type });
+          break;
+        }
+      }
+    }
+  }
+  return result;
+}
+
+function capitalize(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+const ASPECT_SYMBOLS: Record<AspectType, string> = {
+  conjunction: '☌',
+  sextile:     '⚹',
+  square:      '□',
+  trine:       '△',
+  opposition:  '☍',
+};
+
+// ── Main screen ───────────────────────────────────────────────────────────────
 
 export default function ChartScreen() {
   const { user, isLoaded } = useUserStore();
@@ -18,6 +82,7 @@ export default function ChartScreen() {
   const [isRecalculating, setIsRecalculating] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
   const [showPaywall, setShowPaywall] = useState(false);
+  const [showAllAspects, setShowAllAspects] = useState(false);
 
   const loadChart = useCallback(async () => {
     if (!user?.uid) {
@@ -27,7 +92,6 @@ export default function ChartScreen() {
     setIsLoading(true);
     setTimedOut(false);
 
-    // 10-second timeout
     const timeout = setTimeout(() => {
       setTimedOut(true);
       setIsLoading(false);
@@ -46,7 +110,6 @@ export default function ChartScreen() {
     }
   }, [user?.uid]);
 
-  // Wait for auth to be fully loaded before fetching
   useEffect(() => {
     if (!isLoaded) return;
     loadChart();
@@ -71,26 +134,17 @@ export default function ChartScreen() {
         birthTimezone: user.birthTimezone,
       });
 
-      // Re-fetch chart from Firestore after CF writes it
       await loadChart();
     } catch {
-      // Chart CF failed — loadChart will show empty state
       setIsRecalculating(false);
     } finally {
       setIsRecalculating(false);
     }
   }
 
-  // Still waiting for auth to resolve
-  if (!isLoaded) {
-    return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.linen, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={colors.twilight} size="large" />
-      </SafeAreaView>
-    );
-  }
+  // ── Loading / empty states ─────────────────────────────────────────────────
 
-  if (isLoading) {
+  if (!isLoaded || isLoading) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.linen, alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator color={colors.twilight} size="large" />
@@ -107,7 +161,6 @@ export default function ChartScreen() {
             Your Chart
           </Text>
           <View style={{ backgroundColor: colors.cloud, borderRadius: 16, padding: 28, alignItems: 'center', gap: 16 }}>
-            {/* Concentric rings placeholder */}
             <View style={{ width: 100, height: 100, borderRadius: 50, borderWidth: 1.5, borderColor: colors.mist, alignItems: 'center', justifyContent: 'center' }}>
               <View style={{ width: 70, height: 70, borderRadius: 35, borderWidth: 1, borderColor: colors.mist, alignItems: 'center', justifyContent: 'center' }}>
                 <View style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 0.75, borderColor: colors.mist }} />
@@ -165,77 +218,263 @@ export default function ChartScreen() {
     );
   }
 
+  // ── Main chart view ────────────────────────────────────────────────────────
+
   const allPositions = chart.positions ?? [];
-  const visiblePlanets = user?.isPremium
-    ? allPositions
-    : allPositions.filter(p => ['sun', 'moon'].includes(p.planet));
+  const isPremium = user?.isPremium ?? false;
+
+  // Free users see Sun, Moon + unlocked in PlanetCard; locked cards rendered below
+  const freeVisiblePlanets = allPositions.filter(p => ['sun', 'moon'].includes(p.planet));
+  const premiumOnlyPlanets = allPositions.filter(p => !['sun', 'moon'].includes(p.planet));
+
+  // Big Three data
+  const sunPos  = allPositions.find(p => p.planet === 'sun');
+  const moonPos = allPositions.find(p => p.planet === 'moon');
+  const sunSign  = sunPos?.sign  ?? chart.ascendant;
+  const moonSign = moonPos?.sign ?? chart.ascendant;
+  const bigThreeText = getBigThreeInterpretation(sunSign, moonSign, chart.ascendant);
+
+  // Aspects (premium content)
+  const aspects = calcAspects(allPositions);
+  const visibleAspects = showAllAspects ? aspects : aspects.slice(0, 4);
+
+  // House cusps as longitude array (for ChartWheel)
+  const houseLongitudesForWheel = chart.houses;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.linen }}>
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 40 }}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Header */}
         <View style={{ marginTop: 8 }}>
           <Text style={{ fontFamily: 'CormorantGaramond-Regular', fontSize: 28, color: colors.night }}>
             Your Chart
           </Text>
           <Text style={{ fontFamily: 'Inter-Medium', fontSize: 12, color: colors.fog, letterSpacing: 1, textTransform: 'uppercase', marginTop: 4 }}>
-            {chart.ascendant.charAt(0).toUpperCase() + chart.ascendant.slice(1)} Rising
+            {capitalize(chart.ascendant)} Rising
           </Text>
         </View>
 
         {/* Chart Wheel */}
-        <ChartWheel chart={chart} isPremium={user?.isPremium ?? false} />
+        <ChartWheel
+          chart={chart}
+          isPremium={isPremium}
+          onUnlock={() => setShowPaywall(true)}
+        />
 
-        {/* Sun / Moon / Rising Summary */}
+        {/* Sun / Moon / Rising Summary pill row */}
         <View style={{ backgroundColor: colors.cloud, borderRadius: 12, padding: 16, gap: 8 }}>
-          {['sun', 'moon'].map(planet => {
+          {(['sun', 'moon'] as const).map(planet => {
             const pos = allPositions.find(p => p.planet === planet);
-            return pos ? (
+            if (!pos) return null;
+            return (
               <View key={planet} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 11, color: colors.fog, letterSpacing: 2, textTransform: 'uppercase' }}>
                   {planet}
                 </Text>
                 <Text style={{ fontFamily: 'CormorantGaramond-Medium', fontSize: 16, color: colors.night }}>
-                  {pos.sign.charAt(0).toUpperCase() + pos.sign.slice(1)}
+                  {capitalize(pos.sign)}
                 </Text>
               </View>
-            ) : null;
+            );
           })}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 11, color: colors.fog, letterSpacing: 2, textTransform: 'uppercase' }}>
               Rising
             </Text>
             <Text style={{ fontFamily: 'CormorantGaramond-Medium', fontSize: 16, color: colors.night }}>
-              {chart.ascendant.charAt(0).toUpperCase() + chart.ascendant.slice(1)}
+              {capitalize(chart.ascendant)}
             </Text>
           </View>
         </View>
 
-        {/* Planet Cards */}
-        <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 11, color: colors.fog, letterSpacing: 2, textTransform: 'uppercase' }}>
-          Planets
-        </Text>
-        {visiblePlanets.map((pos) => (
-          <PlanetCard key={pos.planet} position={pos} isPremium={user?.isPremium ?? false} />
+        {/* ── YOUR BIG THREE ── */}
+        <SectionDivider label="Your Big Three" />
+        <View style={{ backgroundColor: colors.cloud, borderRadius: 12, padding: 20, gap: 10 }}>
+          <Text style={{ fontFamily: 'CormorantGaramond-Medium', fontSize: 20, color: colors.night, lineHeight: 26 }}>
+            {capitalize(sunSign)} Sun · {capitalize(moonSign)} Moon · {capitalize(chart.ascendant)} Rising
+          </Text>
+          <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, lineHeight: 24 }}>
+            {bigThreeText}
+          </Text>
+        </View>
+
+        {/* ── PLANETS ── */}
+        <SectionDivider label="Planets" />
+
+        {/* Rising sign — always shown */}
+        <PlanetCard
+          position={{ planet: 'sun', sign: chart.ascendant, degree: chart.ascendantDegree, retrograde: false }}
+          isPremium={isPremium}
+          displayName="Rising"
+          alwaysUnlocked
+        />
+
+        {/* Sun + Moon (free and premium) */}
+        {freeVisiblePlanets.map((pos) => (
+          <PlanetCard
+            key={pos.planet}
+            position={pos}
+            isPremium={isPremium}
+            onUnlock={() => setShowPaywall(true)}
+          />
         ))}
 
-        {/* Paywall teaser for free users */}
-        {!user?.isPremium && (
+        {/* Premium planets: shown unlocked if premium, locked otherwise */}
+        {premiumOnlyPlanets.map((pos) => (
+          <PlanetCard
+            key={pos.planet}
+            position={pos}
+            isPremium={isPremium}
+            onUnlock={() => setShowPaywall(true)}
+          />
+        ))}
+
+        {/* Gradient upgrade card for free users */}
+        {!isPremium && (
           <Pressable
             onPress={() => setShowPaywall(true)}
-            style={{ backgroundColor: colors.cloud, borderRadius: 12, padding: 20, alignItems: 'center' }}
+            style={{ borderRadius: 16, overflow: 'hidden', marginTop: 4 }}
           >
-            <Text style={{ fontFamily: 'CormorantGaramond-Medium', fontSize: 20, color: colors.night, textAlign: 'center', marginBottom: 8 }}>
-              Unlock Your Full Chart
+            <LinearGradient
+              colors={gradients.dawn}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={{ padding: 24, gap: 8, alignItems: 'center' }}
+            >
+              <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 11, color: 'rgba(255,255,255,0.75)', letterSpacing: 2, textTransform: 'uppercase' }}>
+                Your Full Chart
+              </Text>
+              <Text style={{ fontFamily: 'CormorantGaramond-Medium', fontSize: 26, color: 'white', textAlign: 'center', lineHeight: 32 }}>
+                10 planets · 12 houses · aspects
+              </Text>
+              <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: 'rgba(255,255,255,0.85)', textAlign: 'center', lineHeight: 22 }}>
+                Complete personality map with detailed interpretations
+              </Text>
+              <View style={{ backgroundColor: 'white', borderRadius: 100, paddingVertical: 12, paddingHorizontal: 28, marginTop: 8 }}>
+                <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 15, color: colors.night }}>
+                  Unlock — Try 7 Days Free →
+                </Text>
+              </View>
+            </LinearGradient>
+          </Pressable>
+        )}
+
+        {/* ── YOUR ASPECTS ── */}
+        <SectionDivider label="Your Aspects" />
+
+        {isPremium ? (
+          aspects.length > 0 ? (
+            <View style={{ gap: 8 }}>
+              {visibleAspects.map((asp, i) => {
+                const desc = getAspectDescription(asp.planet1, asp.planet2, asp.type);
+                const pillColor = desc.type === 'harmony' ? colors.sage : desc.type === 'challenge' ? colors.amber : colors.twilight;
+                return (
+                  <View
+                    key={`${asp.planet1}_${asp.planet2}_${i}`}
+                    style={{ backgroundColor: colors.cloud, borderRadius: 12, padding: 16, gap: 6 }}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <View style={{ backgroundColor: pillColor + '20', borderRadius: 100, paddingVertical: 3, paddingHorizontal: 10 }}>
+                        <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 11, color: pillColor }}>
+                          {ASPECT_SYMBOLS[asp.type]} {capitalize(asp.type)}
+                        </Text>
+                      </View>
+                      <Text style={{ fontFamily: 'Inter-Medium', fontSize: 13, color: colors.night }}>
+                        {capitalize(asp.planet1)} · {capitalize(asp.planet2)}
+                      </Text>
+                    </View>
+                    <Text style={{ fontFamily: 'Inter-Regular', fontSize: 13, color: colors.dusk, lineHeight: 20 }}>
+                      {desc.short}
+                    </Text>
+                  </View>
+                );
+              })}
+              {aspects.length > 4 && (
+                <Pressable
+                  onPress={() => setShowAllAspects(s => !s)}
+                  style={{ alignItems: 'center', paddingVertical: 10 }}
+                >
+                  <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 13, color: colors.twilight }}>
+                    {showAllAspects ? 'Show less ▲' : `Show all ${aspects.length} aspects →`}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+          ) : (
+            <View style={{ backgroundColor: colors.cloud, borderRadius: 12, padding: 16 }}>
+              <Text style={{ fontFamily: 'Inter-Regular', fontSize: 13, color: colors.fog }}>
+                No major aspects calculated yet.
+              </Text>
+            </View>
+          )
+        ) : (
+          /* Free user locked aspects */
+          <Pressable
+            onPress={() => setShowPaywall(true)}
+            style={{
+              backgroundColor: colors.cloud,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderStyle: 'dashed',
+              borderColor: colors.mist,
+              padding: 20,
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            <Text style={{ fontSize: 18 }}>🔒</Text>
+            <Text style={{ fontFamily: 'CormorantGaramond-Medium', fontSize: 18, color: colors.night, textAlign: 'center' }}>
+              Planetary Aspects
             </Text>
-            <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: colors.dusk, textAlign: 'center', lineHeight: 22 }}>
-              See all 10 planets, houses, and aspects — personalized to your exact birth data.
+            <Text style={{ fontFamily: 'Inter-Regular', fontSize: 13, color: colors.dusk, textAlign: 'center', lineHeight: 20 }}>
+              See how your planets interact — trines, squares, conjunctions, and what they mean for you.
+            </Text>
+            <Text style={{ fontFamily: 'Inter-Medium', fontSize: 14, color: colors.sage, marginTop: 4 }}>
+              Unlock with Premium →
             </Text>
           </Pressable>
         )}
+
+        {/* ── UNDERSTANDING YOUR CHART ── */}
+        <SectionDivider label="Understanding Your Chart" />
+        <View style={{ backgroundColor: colors.cloud, borderRadius: 12, padding: 20, gap: 12 }}>
+          <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, lineHeight: 25 }}>
+            Your birth chart is a snapshot of the sky at the exact moment you were born. Each planet represents a different part of your personality, and the sign it was in colors how that part of you expresses itself.
+          </Text>
+          <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, lineHeight: 25 }}>
+            The house each planet sits in shows where in your life that energy plays out — career, relationships, home, creativity, and more.
+          </Text>
+          <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, lineHeight: 25 }}>
+            No placement is "good" or "bad." Your chart is a map of your potential, not your destiny.
+          </Text>
+        </View>
+
       </ScrollView>
 
       <PaywallModal visible={showPaywall} onClose={() => setShowPaywall(false)} />
     </SafeAreaView>
+  );
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function SectionDivider({ label }: { label: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 }}>
+      <View style={{ flex: 1, height: 1, backgroundColor: colors.mist }} />
+      <Text style={{
+        fontFamily: 'Inter-SemiBold',
+        fontSize: 10,
+        color: colors.fog,
+        letterSpacing: 2,
+        textTransform: 'uppercase',
+      }}>
+        {label}
+      </Text>
+      <View style={{ flex: 1, height: 1, backgroundColor: colors.mist }} />
+    </View>
   );
 }

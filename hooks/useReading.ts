@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { httpsCallable } from 'firebase/functions';
-import { getDailyReading, getGenericHoroscope, getTransits, getNatalChart } from '../lib/firebase/firestore';
+import {
+  getDailyReading,
+  getGenericHoroscope,
+  getTransits,
+  getNatalChart,
+  getWeeklyReading,
+  getUpcomingTransits,
+} from '../lib/firebase/firestore';
 import { getMoonPhase } from '../lib/astro/moon-phase';
 import { useReadingStore } from '../lib/store/reading-store';
 import { useUserStore } from '../lib/store/user-store';
@@ -12,18 +19,31 @@ function todayString(): string {
   return new Date().toISOString().split('T')[0];
 }
 
+/** Return the ISO date string for Monday of the week containing today. */
+function currentWeekMonday(): string {
+  const d = new Date();
+  const day = d.getUTCDay(); // 0=Sun, 1=Mon, ..., 6=Sat
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  d.setUTCDate(d.getUTCDate() + diffToMonday);
+  return d.toISOString().split('T')[0];
+}
+
 export function useReading() {
   const { user } = useUserStore();
   const {
     dailyReading,
     genericHoroscope,
     moonPhase,
+    weeklyReading,
+    upcomingTransits,
     isLoading,
     error,
     setDailyReading,
     setGenericHoroscope,
     setMoonPhase,
     setTransits,
+    setWeeklyReading,
+    setUpcomingTransits,
     setLoading,
     setError,
   } = useReadingStore();
@@ -63,6 +83,11 @@ export function useReading() {
           getTransits(uid, date)
             .then(t => setTransits(t))
             .catch(() => setTransits([]));
+
+          // Fetch upcoming transits (non-blocking)
+          getUpcomingTransits(uid)
+            .then(t => setUpcomingTransits(t))
+            .catch(() => setUpcomingTransits([]));
         }
 
         if (isPremium) {
@@ -76,6 +101,14 @@ export function useReading() {
 
           setDailyReading(reading);
           if (reading?.reflection) setActivePrompt(reading.reflection);
+
+          // Fetch weekly reading in background (non-blocking)
+          if (uid && chartReady) {
+            const weekKey = `week_${currentWeekMonday()}`;
+            getWeeklyReading(uid, weekKey)
+              .then(w => setWeeklyReading(w))
+              .catch(() => setWeeklyReading(null));
+          }
 
         } else {
           const resolvedSign = sunSign ?? await resolveSunSignFromChart(uid!);
@@ -114,6 +147,8 @@ export function useReading() {
     setLoading,
     setMoonPhase,
     setTransits,
+    setWeeklyReading,
+    setUpcomingTransits,
     setActivePrompt,
   ]);
 
@@ -122,7 +157,7 @@ export function useReading() {
     setRefreshKey(k => k + 1);
   }, []);
 
-  return { dailyReading, genericHoroscope, moonPhase, isLoading, error, refresh };
+  return { dailyReading, genericHoroscope, moonPhase, weeklyReading, upcomingTransits, isLoading, error, refresh };
 }
 
 async function generateReadingOnDemand(): Promise<DailyReading | null> {

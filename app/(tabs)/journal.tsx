@@ -27,7 +27,6 @@ function formatEntryTime(isoStr: string): string {
 }
 
 function getMonthKey(dateStr: string): string {
-  // Returns "YYYY-MM" for grouping
   return dateStr.slice(0, 7);
 }
 
@@ -37,7 +36,6 @@ interface MonthGroup {
 }
 
 function groupByMonth(entries: JournalEntryType[]): MonthGroup[] {
-  // Group by date first
   const dateMap = new Map<string, JournalEntryType[]>();
   for (const e of entries) {
     const list = dateMap.get(e.date) ?? [];
@@ -45,10 +43,8 @@ function groupByMonth(entries: JournalEntryType[]): MonthGroup[] {
     dateMap.set(e.date, list);
   }
 
-  // Sort dates descending
   const sortedDates = Array.from(dateMap.keys()).sort((a, b) => b.localeCompare(a));
 
-  // Group dates by month
   const monthMap = new Map<string, { date: string; entries: JournalEntryType[] }[]>();
   for (const date of sortedDates) {
     const monthKey = getMonthKey(date);
@@ -57,7 +53,6 @@ function groupByMonth(entries: JournalEntryType[]): MonthGroup[] {
     monthMap.set(monthKey, days);
   }
 
-  // Sort months descending
   return Array.from(monthMap.entries())
     .sort(([a], [b]) => b.localeCompare(a))
     .map(([monthKey, days]) => ({ monthKey, days }));
@@ -71,9 +66,16 @@ function EntryCard({ entry }: { entry: JournalEntryType }) {
       onPress={() => setExpanded(e => !e)}
       style={{ backgroundColor: colors.linen, borderRadius: 10, padding: 14, gap: 6 }}
     >
-      <Text style={{ fontFamily: 'Inter-Medium', fontSize: 11, color: colors.fog }}>
-        {formatEntryTime(entry.createdAt)}
-      </Text>
+      {/* Time label — with star badge if the entry has a prompt */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        {entry.prompt && (
+          <Text style={{ fontFamily: 'Inter-Medium', fontSize: 11, color: colors.twilight }}>★</Text>
+        )}
+        <Text style={{ fontFamily: 'Inter-Medium', fontSize: 11, color: entry.prompt ? colors.twilight : colors.fog }}>
+          {formatEntryTime(entry.createdAt)}
+        </Text>
+      </View>
+
       {entry.prompt && (
         <Text style={{ fontFamily: 'CormorantGaramond-Italic', fontSize: 14, color: colors.fog, lineHeight: 20 }}>
           {entry.prompt}
@@ -101,6 +103,8 @@ export default function JournalScreen() {
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [showPaywall, setShowPaywall] = useState(false);
+
+  // "Saved ✓" lives outside the write area so it survives the paywall flip
   const savedOpacity = useRef(new Animated.Value(0)).current;
 
   const today = new Date().toISOString().split('T')[0];
@@ -109,13 +113,34 @@ export default function JournalScreen() {
   const monthGroups = groupByMonth(entries);
 
   async function handleSave() {
-    if (!user?.uid || !text.trim() || atFreeLimit || isSaving) return;
+    console.log('[Journal] handleSave called');
+    console.log('[Journal] user:', user?.uid, 'isPremium:', user?.isPremium);
+    console.log('[Journal] text length:', text.trim().length, 'atFreeLimit:', atFreeLimit, 'isSaving:', isSaving);
+
+    if (!user?.uid) {
+      console.log('[Journal] bailed — no user uid');
+      return;
+    }
+    if (!text.trim()) {
+      console.log('[Journal] bailed — empty text');
+      return;
+    }
+    if (atFreeLimit) {
+      console.log('[Journal] bailed — free limit reached');
+      return;
+    }
+    if (isSaving) {
+      console.log('[Journal] bailed — already saving');
+      return;
+    }
+
     setIsSaving(true);
     setSaveError(false);
 
+    const uid = user.uid as string;
     const entry: JournalEntryType = {
       id: `${today}_${Date.now()}`,
-      userId: user.uid,
+      userId: uid,
       date: today,
       content: text.trim(),
       ...(activePrompt ? { prompt: activePrompt } : {}),
@@ -123,26 +148,32 @@ export default function JournalScreen() {
       updatedAt: new Date().toISOString(),
     };
 
-    // Optimistic update — add immediately, remove on failure
+    console.log('[Journal] saving entry:', entry.id);
+
+    // Optimistic update
     addEntry(entry);
     setText('');
 
+    // Show "Saved ✓" immediately — before the write completes
+    Animated.sequence([
+      Animated.timing(savedOpacity, { toValue: 1, duration: 200, useNativeDriver: true }),
+      Animated.delay(1500),
+      Animated.timing(savedOpacity, { toValue: 0, duration: 400, useNativeDriver: true }),
+    ]).start();
+
     try {
-      await saveJournalEntry(user.uid, entry);
-
-      // "Saved ✓" animation
-      Animated.sequence([
-        Animated.timing(savedOpacity, { toValue: 1, duration: 200, useNativeDriver: true }),
-        Animated.delay(1200),
-        Animated.timing(savedOpacity, { toValue: 0, duration: 400, useNativeDriver: true }),
-      ]).start();
-
-    } catch {
-      // Revert optimistic update and restore text
+      await saveJournalEntry(uid, entry);
+      console.log('[Journal] Firestore write succeeded');
+    } catch (err) {
+      console.error('[Journal] Firestore write failed:', err);
+      // Revert optimistic update
       removeEntry(entry.id);
       setText(entry.content);
       setSaveError(true);
-      setTimeout(() => setSaveError(false), 3000);
+      // Stop the saved animation
+      savedOpacity.stopAnimation();
+      savedOpacity.setValue(0);
+      setTimeout(() => setSaveError(false), 4000);
     } finally {
       setIsSaving(false);
     }
@@ -178,20 +209,42 @@ export default function JournalScreen() {
             </View>
           )}
 
+          {/* "Saved ✓" toast — rendered outside write area so it survives atFreeLimit flip */}
+          <Animated.View
+            pointerEvents="none"
+            style={{ opacity: savedOpacity, alignItems: 'flex-end', marginTop: -8 }}
+          >
+            <Text style={{ fontFamily: 'Inter-Medium', fontSize: 13, color: colors.sage }}>
+              Saved ✓
+            </Text>
+          </Animated.View>
+
           {/* Write area */}
           {atFreeLimit ? (
             <Pressable
               onPress={() => setShowPaywall(true)}
               style={{ backgroundColor: colors.cloud, borderRadius: 12, padding: 24, alignItems: 'center', gap: 8 }}
             >
-              <Text style={{ fontFamily: 'CormorantGaramond-Medium', fontSize: 20, color: colors.night }}>
-                Unlimited Journaling
+              <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 13, color: colors.sage }}>
+                ✓ You've journaled today!
               </Text>
-              <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: colors.dusk, textAlign: 'center', lineHeight: 22 }}>
-                You've used today's free entry. Go Premium to write freely every day.
+              <Text style={{ fontFamily: 'CormorantGaramond-Medium', fontSize: 20, color: colors.night, textAlign: 'center' }}>
+                Premium members get:
               </Text>
+              <View style={{ alignSelf: 'stretch', gap: 6, marginVertical: 4 }}>
+                {[
+                  'Unlimited daily prompts',
+                  'Prompts based on YOUR transits',
+                  'AI reflections on your entries',
+                ].map(feature => (
+                  <View key={feature} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text style={{ fontFamily: 'Inter-Regular', fontSize: 13, color: colors.twilight }}>·</Text>
+                    <Text style={{ fontFamily: 'Inter-Regular', fontSize: 13, color: colors.dusk }}>{feature}</Text>
+                  </View>
+                ))}
+              </View>
               <View style={{ backgroundColor: colors.twilight, borderRadius: 100, paddingVertical: 10, paddingHorizontal: 24, marginTop: 4 }}>
-                <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 14, color: 'white' }}>Upgrade to Premium</Text>
+                <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 14, color: 'white' }}>Unlock Premium →</Text>
               </View>
             </Pressable>
           ) : (
@@ -216,10 +269,7 @@ export default function JournalScreen() {
                   Couldn't save. Check your connection and try again.
                 </Text>
               )}
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 12 }}>
-                <Animated.Text style={{ fontFamily: 'Inter-Medium', fontSize: 13, color: colors.sage, opacity: savedOpacity }}>
-                  Saved ✓
-                </Animated.Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
                 <Pressable
                   onPress={handleSave}
                   disabled={!text.trim() || isSaving}
@@ -247,18 +297,15 @@ export default function JournalScreen() {
               </Text>
               {monthGroups.map(({ monthKey, days }) => (
                 <View key={monthKey} style={{ gap: 16 }}>
-                  {/* Month header */}
                   <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 13, color: colors.night }}>
                     {formatMonthHeader(days[0].date)}
                   </Text>
 
                   {days.map(({ date, entries: dayEntries }) => (
                     <View key={date} style={{ gap: 8 }}>
-                      {/* Day header */}
                       <Text style={{ fontFamily: 'Inter-Medium', fontSize: 11, color: colors.fog, letterSpacing: 0.5 }}>
                         {formatDayHeader(date)}
                       </Text>
-                      {/* Entry cards */}
                       <View style={{ backgroundColor: colors.cloud, borderRadius: 12, padding: 4, gap: 2 }}>
                         {dayEntries.map((entry, i) => (
                           <View key={entry.id}>

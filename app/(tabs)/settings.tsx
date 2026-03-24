@@ -64,7 +64,7 @@ export default function SettingsScreen() {
         {!user?.isPremium && (
           <Pressable
             onPress={() => setShowPaywall(true)}
-            style={{ backgroundColor: colors.twilight, borderRadius: 12, padding: 20 }}
+            style={{ backgroundColor: colors.twilight, borderRadius: 12, padding: 20, gap: 4 }}
           >
             <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 11, color: 'rgba(255,255,255,0.7)', letterSpacing: 2, textTransform: 'uppercase', marginBottom: 4 }}>
               Free Plan
@@ -72,7 +72,10 @@ export default function SettingsScreen() {
             <Text style={{ fontFamily: 'CormorantGaramond-Medium', fontSize: 22, color: 'white', marginBottom: 4 }}>
               Upgrade to Premium
             </Text>
-            <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: 'rgba(255,255,255,0.8)' }}>
+            <Text style={{ fontFamily: 'Inter-Regular', fontSize: 13, color: 'rgba(255,255,255,0.85)', lineHeight: 20 }}>
+              Personalized readings · Full chart · Weekly deep dives · Transit alerts
+            </Text>
+            <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: 'rgba(255,255,255,0.75)', marginTop: 4 }}>
               {config.subscription.currencySymbol}{config.subscription.monthlyPrice}/mo · {config.subscription.trialDays}-day free trial
             </Text>
           </Pressable>

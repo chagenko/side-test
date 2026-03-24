@@ -7,6 +7,16 @@ if (!admin.apps.length) admin.initializeApp();
 const db = admin.firestore();
 const messaging = admin.messaging();
 
+interface UpcomingTransit {
+  date: string;
+  daysFromNow: number;
+  transitPlanet: string;
+  aspect: string;
+  natalPlanet: string;
+  significance: 'high' | 'medium' | 'low';
+  summary: string;
+}
+
 /**
  * Cron 07:00 UTC: Send morning reading notifications.
  * In a future version, this would respect each user's local timezone.
@@ -68,5 +78,73 @@ export const morningNotifications = onSchedule(
     }
 
     functions.logger.info(`Sent morning notifications to ${tokens.length} users`);
+  },
+);
+
+/**
+ * Cron 18:00 UTC: Send transit alert notifications to premium users.
+ * Checks each user's upcoming transits for high-significance events in the next 3 days.
+ * Sends one notification per user highlighting the most notable incoming transit.
+ */
+export const transitAlertNotifications = onSchedule(
+  { schedule: '0 18 * * *', timeZone: 'UTC', region: 'europe-west1' },
+  async () => {
+    const usersSnap = await db.collection('users')
+      .where('transitAlerts', '==', true)
+      .where('isPremium', '==', true)
+      .where('onboardingComplete', '==', true)
+      .get();
+
+    if (usersSnap.empty) return;
+
+    const messages: admin.messaging.Message[] = [];
+
+    await Promise.all(
+      usersSnap.docs.map(async (userDoc) => {
+        const userData = userDoc.data();
+        if (!userData.pushToken) return;
+
+        const userId = userDoc.id;
+
+        try {
+          const upcomingSnap = await db.doc(`users/${userId}/transits/upcoming`).get();
+          if (!upcomingSnap.exists) return;
+
+          const allTransits = (upcomingSnap.data()?.transits ?? []) as UpcomingTransit[];
+
+          // Find the highest-significance transit in the next 3 days
+          const imminent = allTransits.filter(
+            t => t.significance === 'high' && t.daysFromNow <= 3,
+          );
+          if (imminent.length === 0) return;
+
+          // Pick the one with smallest daysFromNow (soonest)
+          const top = imminent.reduce((a, b) => a.daysFromNow <= b.daysFromNow ? a : b);
+
+          const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+          const whenLabel = top.daysFromNow === 0 ? 'Today' : top.daysFromNow === 1 ? 'Tomorrow' : `In ${top.daysFromNow} days`;
+          const title = `${whenLabel}: ${capitalize(top.transitPlanet)} ${top.aspect} your natal ${capitalize(top.natalPlanet)}`;
+          const body = top.summary;
+
+          messages.push({
+            token: userData.pushToken,
+            notification: { title, body },
+            apns: { payload: { aps: { sound: 'default' } } },
+          });
+        } catch (err) {
+          functions.logger.error(`Failed transit alert for ${userId}`, err);
+        }
+      }),
+    );
+
+    if (messages.length === 0) return;
+
+    // Send in chunks of 500
+    const CHUNK_SIZE = 500;
+    for (let i = 0; i < messages.length; i += CHUNK_SIZE) {
+      await messaging.sendEach(messages.slice(i, i + CHUNK_SIZE));
+    }
+
+    functions.logger.info(`Sent transit alerts to ${messages.length} users`);
   },
 );

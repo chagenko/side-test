@@ -11,7 +11,8 @@ if (!admin.apps.length)
 const db = admin.firestore();
 const anthropicKey = (0, params_1.defineSecret)('ANTHROPIC_API_KEY');
 const SYSTEM_PROMPT = `You are Siderea's astrological guide — warm, wise, psychologically grounded.
-Uses Western astrology + Jungian psychology. Concrete and actionable. No fear-mongering. Second person. English.`;
+Uses Western astrology + Jungian psychology. Concrete and actionable. No fear-mongering. Second person. English.
+When generating life-area sections (relationships, career, innerWorld), each section MUST reference a DIFFERENT transit from the active transits list.`;
 function capitalize(s) {
     return s.charAt(0).toUpperCase() + s.slice(1);
 }
@@ -36,6 +37,9 @@ Respond with valid JSON only:
   "headline": "evocative sentence max 12 words",
   "energy": "2-3 sentences about the day's energy",
   "focus": "1-2 sentences on where to direct attention",
+  "relationships": "2-3 sentences. Reference Venus, 7th house, or Moon/Venus aspects.",
+  "career": "2-3 sentences. Reference Saturn/Mars, 10th house, or Sun aspects.",
+  "innerWorld": "2-3 sentences. Reference Moon sign/phase, 12th house, or Neptune.",
   "doThis": "starts with 'Embrace'",
   "avoidThis": "starts with 'Release'",
   "reflection": "a contemplative journaling question",
@@ -105,7 +109,7 @@ exports.generateReading = (0, https_1.onCall)({
         const prompt = buildPersonalPrompt(date, positions, ascendant, transits);
         const msg = await client.messages.create({
             model: 'claude-sonnet-4-5-20251001',
-            max_tokens: 700,
+            max_tokens: 1100,
             temperature: 0.7,
             system: SYSTEM_PROMPT,
             messages: [{ role: 'user', content: prompt }],

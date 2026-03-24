@@ -27,6 +27,9 @@ export interface UserProfile {
   eveningNotification?: boolean;
   transitAlerts?: boolean;
   pushToken?: string;
+  premiumPromptShown?: boolean;
+  askSidereaInterest?: boolean;
+  askSidereaNotify?: boolean;
 }
 
 // ─── Astrology ───────────────────────────────────────────────────────────────
@@ -113,6 +116,10 @@ export interface ReadingContent {
   avoidThis: string;   // "Release …"
   reflection: string;
   intention: string;
+  // Premium life-area sections (optional — old cached readings without them still render)
+  relationships?: string;
+  career?:        string;
+  innerWorld?:    string;
 }
 
 export interface DailyReading extends ReadingContent {
@@ -126,6 +133,35 @@ export interface GenericHoroscope extends ReadingContent {
   sign: ZodiacSign;
   date: string;
   generatedAt: string;
+}
+
+export interface WeeklyReading {
+  userId: string;
+  weekStartDate: string;    // YYYY-MM-DD (Monday)
+  dateRange: string;        // "March 24 – March 30, 2026"
+  weekTitle: string;
+  overview: string;
+  firstHalf: string;
+  secondHalf: string;
+  keyTransit: string;
+  challenge: string;
+  opportunity: string;
+  weeklyReflection: string;
+  weeklyIntention: string;
+  generatedAt: string;      // ISO timestamp
+}
+
+export interface UpcomingTransit {
+  date: string;             // YYYY-MM-DD of projected exact date
+  daysFromNow: number;
+  transitPlanet: string;
+  aspect: string;
+  natalPlanet: string;
+  house?: number;
+  houseLabel?: string;
+  significance: 'high' | 'medium' | 'low';
+  summary: string;
+  orb: number;
 }
 
 // ─── Journal ─────────────────────────────────────────────────────────────────
