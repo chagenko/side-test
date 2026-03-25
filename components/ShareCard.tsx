@@ -1,6 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { View, Text, Pressable, ActivityIndicator, Share } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { captureRef } from 'react-native-view-shot';
+import * as Sharing from 'expo-sharing';
 import { colors, gradients } from '../constants/colors';
 import type { ReadingContent } from '../types';
 
@@ -10,8 +12,6 @@ interface Props {
   reading: ReadingContent;
   dateLabel: string;       // e.g. "Tuesday, March 25"
   moonLabel?: string;      // e.g. "Waning Crescent"
-  /** If true, the share button will attempt image capture (requires react-native-view-shot). */
-  enableImageShare?: boolean;
 }
 
 // ── Share card visual ─────────────────────────────────────────────────────────
@@ -113,7 +113,7 @@ export function ShareCardContent({
  * When disabled or unavailable, falls back to sharing the reading text via the
  * native share sheet — no extra native dependencies required.
  */
-export function ShareCard({ reading, dateLabel, moonLabel, enableImageShare = false }: Props) {
+export function ShareCard({ reading, dateLabel, moonLabel }: Props) {
   const cardRef = useRef<View>(null);
   const [isSharing, setIsSharing] = useState(false);
 
@@ -122,39 +122,28 @@ export function ShareCard({ reading, dateLabel, moonLabel, enableImageShare = fa
     setIsSharing(true);
 
     try {
-      if (enableImageShare) {
-        // Attempt image capture — requires react-native-view-shot to be installed
-        try {
-          // Dynamic import so the app doesn't crash if the package isn't installed
-          // eslint-disable-next-line @typescript-eslint/no-require-imports
-          const { captureRef } = require('react-native-view-shot') as {
-            captureRef: (ref: React.RefObject<View>, opts?: Record<string, unknown>) => Promise<string>;
-          };
-          // eslint-disable-next-line @typescript-eslint/no-require-imports
-          const Sharing = require('expo-sharing') as {
-            isAvailableAsync: () => Promise<boolean>;
-            shareAsync: (uri: string, opts?: Record<string, unknown>) => Promise<void>;
-          };
-
-          const isAvailable = await Sharing.isAvailableAsync();
-          if (!isAvailable) throw new Error('Sharing not available');
-
-          const uri = await captureRef(cardRef as React.RefObject<View>, { format: 'png', quality: 1, result: 'tmpfile' });
-          await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'Share your reading' });
-          return;
-        } catch {
-          // Fall through to text share
-        }
+      // Attempt image capture + native share sheet
+      const isAvailable = await Sharing.isAvailableAsync();
+      if (isAvailable && cardRef.current) {
+        const uri = await captureRef(cardRef as React.RefObject<View>, {
+          format: 'png',
+          quality: 1,
+          result: 'tmpfile',
+        });
+        await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'Share your reading' });
+        return;
       }
-
-      // Text fallback — always available
-      await Share.share({
-        message: `${reading.headline}\n\n${firstSentence(reading.energy)}\n\n"${reading.intention}"\n\n— siderea`,
-        title: reading.headline,
-      });
-    } finally {
-      setIsSharing(false);
+    } catch {
+      // Fall through to text share
     }
+
+    // Text fallback
+    await Share.share({
+      message: `${reading.headline}\n\n${firstSentence(reading.energy)}\n\n"${reading.intention}"\n\n— siderea`,
+      title: reading.headline,
+    }).catch(() => null);
+
+    setIsSharing(false);
   }
 
   return (
