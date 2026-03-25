@@ -91,11 +91,11 @@ interface CalculatedAspect {
 }
 
 const ASPECT_DEFS: { type: AspectType; angle: number; orb: number }[] = [
-  { type: 'sextile',     angle: 60,  orb: 6 },
-  { type: 'square',      angle: 90,  orb: 7 },
-  { type: 'trine',       angle: 120, orb: 8 },
-  { type: 'opposition',  angle: 180, orb: 8 },
-  { type: 'conjunction', angle: 0,   orb: 8 },
+  { type: 'sextile',    angle: 60,  orb: 6 },
+  { type: 'square',     angle: 90,  orb: 7 },
+  { type: 'trine',      angle: 120, orb: 8 },
+  { type: 'opposition', angle: 180, orb: 8 },
+  // conjunction excluded — visually clutters the center
 ];
 
 function calculateAspects(positions: PlanetPosition[]): CalculatedAspect[] {
@@ -147,7 +147,7 @@ interface ChartWheelProps {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function ChartWheel({ chart, isPremium, size = 300, onUnlock }: ChartWheelProps) {
+export function ChartWheel({ chart, isPremium, size = 320, onUnlock }: ChartWheelProps) {
   const cx = size / 2;
   const cy = size / 2;
 
@@ -233,7 +233,8 @@ export function ChartWheel({ chart, isPremium, size = 300, onUnlock }: ChartWhee
         })}
 
         {/* ── House ring ── */}
-        <Circle cx={cx} cy={cy} r={houseR} stroke={colors.mist} strokeWidth={0.75} fill={colors.cloud + 'AA'} />
+        <Circle cx={cx} cy={cy} r={zodiacR} fill={colors.cloud + '88'} stroke="none" />
+        <Circle cx={cx} cy={cy} r={houseR} fill={colors.linen} stroke={colors.mist} strokeWidth={0.75} />
 
         {/* House cusp lines */}
         {houseLongitudes.map((lon, i) => {
@@ -273,8 +274,8 @@ export function ChartWheel({ chart, isPremium, size = 300, onUnlock }: ChartWhee
           );
         })}
 
-        {/* ── Inner circle ── */}
-        <Circle cx={cx} cy={cy} r={houseR} stroke={colors.mist} strokeWidth={0.75} fill={colors.linen} />
+        {/* ── Inner circle border (drawn after aspects so it clips cleanly) ── */}
+        <Circle cx={cx} cy={cy} r={houseR} stroke={colors.mist} strokeWidth={0.75} fill="none" />
 
         {/* ── Aspect lines (premium only, drawn inside inner circle) ── */}
         {aspects.map((asp, i) => {
@@ -294,17 +295,16 @@ export function ChartWheel({ chart, isPremium, size = 300, onUnlock }: ChartWhee
           );
         })}
 
-        {/* ── Ascendant line ── */}
+        {/* ── Ascendant / Descendant axis line ── */}
         {(() => {
-          const inner = astroToSvg(ascLon, 0, cx, cy);
-          const outer = astroToSvg(ascLon, zodiacR, cx, cy);
+          const p1 = astroToSvg(ascLon, zodiacR, cx, cy);
+          const p2 = astroToSvg(ascLon + 180, zodiacR, cx, cy);
           return (
             <Line
-              x1={inner.x} y1={inner.y}
-              x2={outer.x} y2={outer.y}
-              stroke={colors.night}
-              strokeWidth={1}
-              strokeDasharray="4,3"
+              x1={p1.x} y1={p1.y}
+              x2={p2.x} y2={p2.y}
+              stroke={colors.dusk}
+              strokeWidth={1.5}
             />
           );
         })()}
@@ -360,7 +360,7 @@ export function ChartWheel({ chart, isPremium, size = 300, onUnlock }: ChartWhee
 
         {/* ASC label */}
         {(() => {
-          const pt = astroToSvg(ascLon, planetR + 14, cx, cy);
+          const pt = astroToSvg(ascLon, zodiacR - 10, cx, cy);
           return (
             <SvgText
               x={pt.x}
@@ -376,22 +376,33 @@ export function ChartWheel({ chart, isPremium, size = 300, onUnlock }: ChartWhee
           );
         })()}
 
-        {/* MC label — 90° from ASC in most house systems */}
+        {/* MC/IC axis line + label */}
         {chart.midheaven && (() => {
           const mcLon = toAbsoluteLongitude(chart.midheaven, chart.midheavenDegree);
-          const pt = astroToSvg(mcLon, planetR + 14, cx, cy);
+          const p1 = astroToSvg(mcLon, zodiacR, cx, cy);
+          const p2 = astroToSvg(mcLon + 180, zodiacR, cx, cy);
+          const labelPt = astroToSvg(mcLon, zodiacR - 10, cx, cy);
           return (
-            <SvgText
-              x={pt.x}
-              y={pt.y}
-              fontSize={8}
-              fill={colors.sage}
-              textAnchor="middle"
-              alignmentBaseline="middle"
-              fontWeight="600"
-            >
-              MC
-            </SvgText>
+            <>
+              <Line
+                x1={p1.x} y1={p1.y}
+                x2={p2.x} y2={p2.y}
+                stroke={colors.dusk}
+                strokeWidth={1}
+                opacity={0.5}
+              />
+              <SvgText
+                x={labelPt.x}
+                y={labelPt.y}
+                fontSize={8}
+                fill={colors.sage}
+                textAnchor="middle"
+                alignmentBaseline="middle"
+                fontWeight="600"
+              >
+                MC
+              </SvgText>
+            </>
           );
         })()}
 

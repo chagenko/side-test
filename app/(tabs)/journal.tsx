@@ -8,6 +8,9 @@ import { useUserStore } from '../../lib/store/user-store';
 import { useJournalStore } from '../../lib/store/journal-store';
 import { saveJournalEntry } from '../../lib/firebase/firestore';
 import { PaywallModal } from '../../components/PaywallModal';
+import { CheckIcon } from '../../components/icons/CheckIcon';
+import { SparkleIcon } from '../../components/icons/SparkleIcon';
+import { FlameIcon } from '../../components/icons/FlameIcon';
 import { colors } from '../../constants/colors';
 import type { JournalEntry as JournalEntryType } from '../../types';
 
@@ -28,6 +31,24 @@ function formatEntryTime(isoStr: string): string {
 
 function getMonthKey(dateStr: string): string {
   return dateStr.slice(0, 7);
+}
+
+function calculateStreak(entries: JournalEntryType[]): number {
+  if (entries.length === 0) return 0;
+  const dates = new Set(entries.map(e => e.date));
+  const today = new Date().toISOString().split('T')[0];
+  let streak = 0;
+  let current = new Date(today + 'T12:00:00');
+  while (true) {
+    const dateStr = current.toISOString().split('T')[0];
+    if (dates.has(dateStr)) {
+      streak++;
+      current.setDate(current.getDate() - 1);
+    } else {
+      break;
+    }
+  }
+  return streak;
 }
 
 interface MonthGroup {
@@ -69,7 +90,7 @@ function EntryCard({ entry }: { entry: JournalEntryType }) {
       {/* Time label — with star badge if the entry has a prompt */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
         {entry.prompt && (
-          <Text style={{ fontFamily: 'Inter-Medium', fontSize: 11, color: colors.twilight }}>★</Text>
+          <SparkleIcon size={11} color={colors.twilight} />
         )}
         <Text style={{ fontFamily: 'Inter-Medium', fontSize: 11, color: entry.prompt ? colors.twilight : colors.fog }}>
           {formatEntryTime(entry.createdAt)}
@@ -111,6 +132,7 @@ export default function JournalScreen() {
   const todayEntries = entries.filter(e => e.date === today);
   const atFreeLimit = !user?.isPremium && todayEntries.length >= 1;
   const monthGroups = groupByMonth(entries);
+  const streak = calculateStreak(entries);
 
   async function handleSave() {
     console.log('[Journal] handleSave called');
@@ -191,10 +213,21 @@ export default function JournalScreen() {
           keyboardShouldPersistTaps="handled"
         >
           {/* Header */}
-          <View style={{ marginTop: 8 }}>
+          <View style={{ marginTop: 8, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
             <Text style={{ fontFamily: 'CormorantGaramond-Regular', fontSize: 28, color: colors.night }}>
               Journal
             </Text>
+            {streak > 0 && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingBottom: 4 }}>
+                <FlameIcon size={16} color={colors.amber} />
+                <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 13, color: colors.amber }}>
+                  {streak}
+                </Text>
+                <Text style={{ fontFamily: 'Inter-Regular', fontSize: 12, color: colors.fog }}>
+                  {streak === 1 ? 'day' : 'days'}
+                </Text>
+              </View>
+            )}
           </View>
 
           {/* Today's Prompt */}
@@ -214,9 +247,10 @@ export default function JournalScreen() {
             pointerEvents="none"
             style={{ opacity: savedOpacity, alignItems: 'flex-end', marginTop: -8 }}
           >
-            <Text style={{ fontFamily: 'Inter-Medium', fontSize: 13, color: colors.sage }}>
-              Saved ✓
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              <Text style={{ fontFamily: 'Inter-Medium', fontSize: 13, color: colors.sage }}>Saved</Text>
+              <CheckIcon size={13} color={colors.sage} />
+            </View>
           </Animated.View>
 
           {/* Write area */}
@@ -225,9 +259,12 @@ export default function JournalScreen() {
               onPress={() => setShowPaywall(true)}
               style={{ backgroundColor: colors.cloud, borderRadius: 12, padding: 24, alignItems: 'center', gap: 8 }}
             >
-              <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 13, color: colors.sage }}>
-                ✓ You've journaled today!
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <CheckIcon size={13} color={colors.sage} />
+                <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 13, color: colors.sage }}>
+                  You've journaled today!
+                </Text>
+              </View>
               <Text style={{ fontFamily: 'CormorantGaramond-Medium', fontSize: 20, color: colors.night, textAlign: 'center' }}>
                 Premium members get:
               </Text>
@@ -243,8 +280,8 @@ export default function JournalScreen() {
                   </View>
                 ))}
               </View>
-              <View style={{ backgroundColor: colors.twilight, borderRadius: 100, paddingVertical: 10, paddingHorizontal: 24, marginTop: 4 }}>
-                <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 14, color: 'white' }}>Unlock Premium →</Text>
+              <View style={{ backgroundColor: colors.sage, borderRadius: 100, paddingVertical: 12, paddingHorizontal: 24, marginTop: 4 }}>
+                <Text style={{ fontFamily: 'Inter-Medium', fontSize: 14, color: 'white' }}>Unlock Premium →</Text>
               </View>
             </Pressable>
           ) : (
@@ -322,6 +359,49 @@ export default function JournalScreen() {
               ))}
             </View>
           )}
+          {/* Your Patterns — premium teaser */}
+          {!user?.isPremium ? (
+            <Pressable
+              onPress={() => setShowPaywall(true)}
+              style={{ backgroundColor: colors.cloud, borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.mist, padding: 24, alignItems: 'center', gap: 10, marginTop: 8 }}
+            >
+              <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 10, color: colors.fog, letterSpacing: 2, textTransform: 'uppercase' }}>
+                Your Patterns
+              </Text>
+              <Text style={{ fontFamily: 'CormorantGaramond-Medium', fontSize: 20, color: colors.night, textAlign: 'center' }}>
+                How are your moods aligned with the stars?
+              </Text>
+              <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: colors.dusk, textAlign: 'center', lineHeight: 22 }}>
+                Premium members get mood tracking correlated with their transits — see what cosmic weather affects you most.
+              </Text>
+              <View style={{ backgroundColor: colors.sage, borderRadius: 100, paddingVertical: 12, paddingHorizontal: 24, marginTop: 4 }}>
+                <Text style={{ fontFamily: 'Inter-Medium', fontSize: 14, color: 'white' }}>
+                  Unlock Premium →
+                </Text>
+              </View>
+            </Pressable>
+          ) : streak >= 3 ? (
+            <View style={{ backgroundColor: colors.cloud, borderRadius: 12, padding: 20, gap: 8, marginTop: 8 }}>
+              <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 10, color: colors.fog, letterSpacing: 2, textTransform: 'uppercase' }}>
+                Your Patterns
+              </Text>
+              <Text style={{ fontFamily: 'CormorantGaramond-Medium', fontSize: 20, color: colors.night }}>
+                {streak} day streak
+              </Text>
+              <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: colors.dusk, lineHeight: 22 }}>
+                You're building a consistent practice. Keep going — patterns become clearer the longer you journal.
+              </Text>
+              {streak >= 7 && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
+                  <FlameIcon size={14} color={colors.amber} />
+                  <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 13, color: colors.amber }}>
+                    {streak >= 30 ? '30-day milestone!' : streak >= 14 ? '2-week milestone!' : '1-week milestone!'}
+                  </Text>
+                </View>
+              )}
+            </View>
+          ) : null}
+
         </ScrollView>
       </KeyboardAvoidingView>
 

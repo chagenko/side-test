@@ -1,6 +1,7 @@
 import { ScrollView, View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState, useCallback } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import { useUserStore } from '../../lib/store/user-store';
@@ -14,6 +15,7 @@ import {
   getBigThreeInterpretation,
   getAspectDescription,
 } from '../../constants/interpretations';
+import { LockIcon } from '../../components/icons/LockIcon';
 import type { NatalChart, PlanetPosition, AspectType } from '../../types';
 
 // ── Aspect calculation (shared with ChartWheel) ───────────────────────────────
@@ -416,46 +418,121 @@ export default function ChartScreen() {
             onPress={() => setShowPaywall(true)}
             style={{
               backgroundColor: colors.cloud,
-              borderRadius: 12,
-              borderWidth: 1,
+              borderRadius: 16,
+              borderWidth: 1.5,
               borderStyle: 'dashed',
               borderColor: colors.mist,
-              padding: 20,
+              padding: 24,
               alignItems: 'center',
-              gap: 8,
+              gap: 10,
             }}
           >
-            <Text style={{ fontSize: 18 }}>🔒</Text>
+            <LockIcon size={16} color={colors.fog} />
             <Text style={{ fontFamily: 'CormorantGaramond-Medium', fontSize: 18, color: colors.night, textAlign: 'center' }}>
               Planetary Aspects
             </Text>
-            <Text style={{ fontFamily: 'Inter-Regular', fontSize: 13, color: colors.dusk, textAlign: 'center', lineHeight: 20 }}>
+            <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: colors.dusk, textAlign: 'center', lineHeight: 22 }}>
               See how your planets interact — trines, squares, conjunctions, and what they mean for you.
             </Text>
-            <Text style={{ fontFamily: 'Inter-Medium', fontSize: 14, color: colors.sage, marginTop: 4 }}>
-              Unlock with Premium →
-            </Text>
+            <View style={{ backgroundColor: colors.sage, borderRadius: 100, paddingVertical: 12, paddingHorizontal: 24, marginTop: 4 }}>
+              <Text style={{ fontFamily: 'Inter-Medium', fontSize: 14, color: 'white' }}>
+                Unlock Premium →
+              </Text>
+            </View>
           </Pressable>
         )}
 
         {/* ── UNDERSTANDING YOUR CHART ── */}
-        <SectionDivider label="Understanding Your Chart" />
-        <View style={{ backgroundColor: colors.cloud, borderRadius: 12, padding: 20, gap: 12 }}>
-          <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, lineHeight: 25 }}>
-            Your birth chart is a snapshot of the sky at the exact moment you were born. Each planet represents a different part of your personality, and the sign it was in colors how that part of you expresses itself.
-          </Text>
-          <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, lineHeight: 25 }}>
-            The house each planet sits in shows where in your life that energy plays out — career, relationships, home, creativity, and more.
-          </Text>
-          <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, lineHeight: 25 }}>
-            No placement is "good" or "bad." Your chart is a map of your potential, not your destiny.
-          </Text>
-        </View>
+        <ChartGuide />
 
       </ScrollView>
 
       <PaywallModal visible={showPaywall} onClose={() => setShowPaywall(false)} />
     </SafeAreaView>
+  );
+}
+
+// ── ChartGuide: collapsible explainer ─────────────────────────────────────────
+
+const CHART_GUIDE_VIEW_KEY = 'siderea_chart_guide_views';
+const AUTO_EXPAND_THRESHOLD = 3;
+
+const PLANET_LEGEND = [
+  { symbol: '☉', name: 'Sun',     desc: 'Core identity, ego, vitality' },
+  { symbol: '☽', name: 'Moon',    desc: 'Emotions, instincts, inner world' },
+  { symbol: '↑',  name: 'Rising',  desc: 'Outward persona, first impressions' },
+  { symbol: '☿', name: 'Mercury', desc: 'Mind, communication, perception' },
+  { symbol: '♀', name: 'Venus',   desc: 'Love, beauty, what you value' },
+  { symbol: '♂', name: 'Mars',    desc: 'Drive, desire, how you act' },
+  { symbol: '♃', name: 'Jupiter', desc: 'Growth, luck, where you expand' },
+  { symbol: '♄', name: 'Saturn',  desc: 'Discipline, limits, long-term lessons' },
+];
+
+function ChartGuide() {
+  const [expanded, setExpanded] = useState(false);
+
+  useEffect(() => {
+    async function checkViews() {
+      try {
+        const raw = await AsyncStorage.getItem(CHART_GUIDE_VIEW_KEY);
+        const count = raw ? parseInt(raw, 10) : 0;
+        const newCount = count + 1;
+        await AsyncStorage.setItem(CHART_GUIDE_VIEW_KEY, String(newCount));
+        if (newCount <= AUTO_EXPAND_THRESHOLD) {
+          setExpanded(true);
+        }
+      } catch {
+        setExpanded(true); // default open on AsyncStorage failure
+      }
+    }
+    checkViews();
+  }, []);
+
+  return (
+    <View>
+      <Pressable
+        onPress={() => setExpanded(e => !e)}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4, marginBottom: expanded ? 10 : 0 }}
+      >
+        <View style={{ flex: 1, height: 1, backgroundColor: colors.mist }} />
+        <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 10, color: colors.fog, letterSpacing: 2, textTransform: 'uppercase' }}>
+          Understanding Your Chart
+        </Text>
+        <Text style={{ fontFamily: 'Inter-Regular', fontSize: 12, color: colors.fog }}>{expanded ? '▲' : '▼'}</Text>
+        <View style={{ flex: 1, height: 1, backgroundColor: colors.mist }} />
+      </Pressable>
+
+      {expanded && (
+        <View style={{ gap: 12 }}>
+          <View style={{ backgroundColor: colors.cloud, borderRadius: 12, padding: 20, gap: 12 }}>
+            <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, lineHeight: 25 }}>
+              Your birth chart is a snapshot of the sky at the exact moment you were born. Each planet represents a different part of your personality, and the sign it was in colors how that part of you expresses itself.
+            </Text>
+            <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, lineHeight: 25 }}>
+              The house each planet sits in shows where in your life that energy plays out — career, relationships, home, creativity, and more. No placement is "good" or "bad."
+            </Text>
+          </View>
+
+          {/* Planet symbol legend */}
+          <View style={{ backgroundColor: colors.cloud, borderRadius: 12, padding: 20, gap: 4 }}>
+            <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 10, color: colors.fog, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>
+              Planet Guide
+            </Text>
+            {PLANET_LEGEND.map(({ symbol, name, desc }) => (
+              <View key={name} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 6 }}>
+                <Text style={{ fontSize: 18, color: name === 'Sun' ? colors.amber : colors.twilight, width: 24, textAlign: 'center' }}>
+                  {symbol}
+                </Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 13, color: colors.night }}>{name}</Text>
+                  <Text style={{ fontFamily: 'Inter-Regular', fontSize: 12, color: colors.fog, lineHeight: 18 }}>{desc}</Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        </View>
+      )}
+    </View>
   );
 }
 

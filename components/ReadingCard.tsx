@@ -1,5 +1,6 @@
 import { View, Text, Pressable } from 'react-native';
 import { colors } from '../constants/colors';
+import { LockIcon } from './icons/LockIcon';
 import type { ReadingContent } from '../types';
 
 interface Props {
@@ -56,11 +57,11 @@ function LockedSectionCard({
     <View
       style={{
         backgroundColor: colors.cloud,
-        borderRadius: 12,
-        borderWidth: 1,
+        borderRadius: 16,
+        borderWidth: 1.5,
         borderStyle: 'dashed',
         borderColor: colors.mist,
-        padding: 16,
+        padding: 24,
         gap: 8,
         overflow: 'hidden',
       }}
@@ -91,39 +92,32 @@ function LockedSectionCard({
           bottom: 0,
           alignItems: 'center',
           justifyContent: 'center',
-          gap: 6,
+          gap: 8,
           paddingHorizontal: 20,
           paddingTop: 32,
         }}
       >
-        <Text style={{ fontSize: 18 }}>🔒</Text>
+        <LockIcon size={16} color={colors.fog} />
         <Text
           style={{
             fontFamily: 'Inter-Regular',
-            fontSize: 12,
+            fontSize: 14,
             color: colors.dusk,
             textAlign: 'center',
-            lineHeight: 18,
+            lineHeight: 20,
           }}
         >
           {teaser}
         </Text>
         <Pressable
           onPress={onUnlock}
-          style={({ pressed }) => ({
-            marginTop: 4,
-            opacity: pressed ? 0.75 : 1,
-          })}
+          style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1, marginTop: 4 })}
         >
-          <Text
-            style={{
-              fontFamily: 'Inter-SemiBold',
-              fontSize: 13,
-              color: colors.twilight,
-            }}
-          >
-            Unlock with Premium →
-          </Text>
+          <View style={{ backgroundColor: colors.sage, borderRadius: 100, paddingVertical: 12, paddingHorizontal: 24 }}>
+            <Text style={{ fontFamily: 'Inter-Medium', fontSize: 14, color: 'white' }}>
+              Unlock Premium →
+            </Text>
+          </View>
         </Pressable>
       </View>
     </View>

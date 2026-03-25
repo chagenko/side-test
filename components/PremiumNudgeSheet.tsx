@@ -44,7 +44,7 @@ export function PremiumNudgeSheet({ visible, onOpenPaywall, onDismiss }: Props) 
           {/* Copy */}
           <View style={{ gap: 10 }}>
             <Text style={{ fontFamily: 'CormorantGaramond-Medium', fontSize: 24, color: colors.night, lineHeight: 30 }}>
-              You're building a great habit ✨
+              You're building a great habit
             </Text>
             <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, lineHeight: 24 }}>
               Unlock the full Siderea experience to go deeper with your chart and get readings written just for you.

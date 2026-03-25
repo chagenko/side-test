@@ -22,6 +22,7 @@ import type {
   ZodiacSign,
   WeeklyReading,
   UpcomingTransit,
+  DailyCheckIn,
 } from '../../types';
 
 // Remove undefined values so Firestore doesn't throw on invalid field values
@@ -135,6 +136,20 @@ export async function deleteJournalEntry(
   entryId: string,
 ): Promise<void> {
   await deleteDoc(doc(db, 'users', userId, 'journal', entryId));
+}
+
+// ─── Check-ins ────────────────────────────────────────────────────────────────
+
+export async function saveCheckIn(userId: string, checkIn: DailyCheckIn): Promise<void> {
+  await setDoc(
+    doc(db, 'users', userId, 'checkins', checkIn.date),
+    stripUndefined(checkIn),
+  );
+}
+
+export async function getCheckIn(userId: string, date: string): Promise<DailyCheckIn | null> {
+  const snap = await getDoc(doc(db, 'users', userId, 'checkins', date));
+  return snap.exists() ? (snap.data() as DailyCheckIn) : null;
 }
 
 // ─── GDPR ─────────────────────────────────────────────────────────────────────

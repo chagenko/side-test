@@ -1,6 +1,7 @@
 import { View, Text, Pressable } from 'react-native';
 import { useState } from 'react';
 import { colors } from '../constants/colors';
+import { LockIcon } from './icons/LockIcon';
 import { PLANET_INTERPRETATIONS, HOUSE_LABELS } from '../constants/interpretations';
 import type { PlanetPosition } from '../types';
 
@@ -76,16 +77,17 @@ export function PlanetCard({ position, isPremium, displayName, alwaysUnlocked, o
         onPress={onUnlock}
         style={{
           backgroundColor: colors.cloud,
-          borderRadius: 12,
-          borderWidth: 1,
+          borderRadius: 16,
+          borderWidth: 1.5,
           borderStyle: 'dashed',
           borderColor: colors.mist,
-          padding: 16,
-          gap: 8,
+          padding: 24,
+          gap: 10,
+          alignItems: 'center',
         }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Text style={{ fontSize: 16, color: colors.fog }}>🔒</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <LockIcon size={16} color={colors.fog} />
           <Text style={{
             fontFamily: 'Inter-SemiBold',
             fontSize: 11,
@@ -98,20 +100,18 @@ export function PlanetCard({ position, isPremium, displayName, alwaysUnlocked, o
         </View>
         <Text style={{
           fontFamily: 'Inter-Regular',
-          fontSize: 13,
-          color: colors.fog,
-          lineHeight: 20,
+          fontSize: 14,
+          color: colors.dusk,
+          lineHeight: 22,
+          textAlign: 'center',
         }}>
           {teaser}
         </Text>
-        <Text style={{
-          fontFamily: 'Inter-Medium',
-          fontSize: 14,
-          color: colors.sage,
-          marginTop: 4,
-        }}>
-          Unlock with Premium →
-        </Text>
+        <View style={{ backgroundColor: colors.sage, borderRadius: 100, paddingVertical: 12, paddingHorizontal: 24, marginTop: 4 }}>
+          <Text style={{ fontFamily: 'Inter-Medium', fontSize: 14, color: 'white' }}>
+            Unlock Premium →
+          </Text>
+        </View>
       </Pressable>
     );
   }

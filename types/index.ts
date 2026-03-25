@@ -30,6 +30,9 @@ export interface UserProfile {
   premiumPromptShown?: boolean;
   askSidereaInterest?: boolean;
   askSidereaNotify?: boolean;
+  streakCurrent?: number;
+  streakLongest?: number;
+  streakLastEntryDate?: string;  // YYYY-MM-DD
 }
 
 // ─── Astrology ───────────────────────────────────────────────────────────────
@@ -173,6 +176,19 @@ export interface JournalEntry {
   content: string;
   prompt?: string;
   transitContext?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ─── Check-ins & Streaks ─────────────────────────────────────────────────────
+
+export type MoodType = 'calm' | 'happy' | 'neutral' | 'sad' | 'frustrated';
+
+export interface DailyCheckIn {
+  userId: string;
+  date: string;        // YYYY-MM-DD
+  mood?: MoodType;
+  energy?: number;     // 1–5
   createdAt: string;
   updatedAt: string;
 }

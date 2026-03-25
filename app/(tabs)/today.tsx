@@ -1,5 +1,5 @@
 import {
-  ScrollView, View, Text, ActivityIndicator, RefreshControl, Pressable,
+  ScrollView, View, Text, ActivityIndicator, RefreshControl, Pressable, Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useState, useEffect, useRef } from 'react';
@@ -11,7 +11,10 @@ import { setUserProfile } from '../../lib/firebase/firestore';
 import { ReadingCard } from '../../components/ReadingCard';
 import { ShareCard } from '../../components/ShareCard';
 import { TransitPill } from '../../components/TransitPill';
+import { LockIcon } from '../../components/icons/LockIcon';
+import { CheckIcon } from '../../components/icons/CheckIcon';
 import { TransitExplainModal } from '../../components/TransitExplainModal';
+import { MoodCheckIn } from '../../components/MoodCheckIn';
 import { JournalEntry } from '../../components/JournalEntry';
 import { PremiumNudgeSheet } from '../../components/PremiumNudgeSheet';
 import { PaywallModal } from '../../components/PaywallModal';
@@ -67,6 +70,7 @@ export default function TodayScreen() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [showPaywall, setShowPaywall] = useState(false);
   const [showNudgeSheet, setShowNudgeSheet] = useState(false);
+  const [showTransitPaywall, setShowTransitPaywall] = useState(false);
   const nudgeChecked = useRef(false);
 
   const liveReading = user?.isPremium ? dailyReading : genericHoroscope;
@@ -188,6 +192,9 @@ export default function TodayScreen() {
             )}
           </View>
 
+          {/* Daily Check-In */}
+          {user?.uid && <MoodCheckIn userId={user.uid} />}
+
           {/* Reading Card */}
           <ReadingCard
             reading={reading}
@@ -250,15 +257,16 @@ export default function TodayScreen() {
                       key={i}
                       transit={transit}
                       isPremium={user?.isPremium ?? false}
-                      onPress={() => setSelectedTransit(transit)}
+                      onPress={() => {
+                        if (user?.isPremium) {
+                          setSelectedTransit(transit);
+                        } else {
+                          setShowTransitPaywall(true);
+                        }
+                      }}
                     />
                   ))}
                 </View>
-                {!user?.isPremium && (
-                  <Text style={{ fontFamily: 'Inter-Regular', fontSize: 12, color: colors.fog, marginTop: 8 }}>
-                    Tap any transit for an AI explanation — Premium only
-                  </Text>
-                )}
               </>
             ) : (
               <View style={{ backgroundColor: colors.cloud, borderRadius: 10, padding: 14 }}>
@@ -269,7 +277,7 @@ export default function TodayScreen() {
             )}
           </View>
 
-          {/* Coming This Week — upcoming transits timeline */}
+          {/* Upcoming Transits — future transits approaching in the next 14 days */}
           {user?.chartReady && (
             <View>
               <Text style={{
@@ -280,7 +288,7 @@ export default function TodayScreen() {
                 textTransform: 'uppercase',
                 marginBottom: 10,
               }}>
-                Coming This Week
+                Upcoming Transits
               </Text>
 
               {user.isPremium ? (
@@ -353,19 +361,19 @@ export default function TodayScreen() {
                 /* Free user — locked upcoming transits card */
                 <Pressable
                   onPress={() => setShowPaywall(true)}
-                  style={{ backgroundColor: colors.cloud, borderRadius: 12, padding: 20, alignItems: 'center', gap: 8 }}
+                  style={{ backgroundColor: colors.cloud, borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.mist, padding: 24, alignItems: 'center', gap: 10 }}
                 >
-                  <Text style={{ fontSize: 22 }}>🔒</Text>
+                  <LockIcon size={16} color={colors.fog} />
                   <Text style={{ fontFamily: 'CormorantGaramond-Medium', fontSize: 18, color: colors.night, textAlign: 'center' }}>
                     See what's coming
                   </Text>
-                  <Text style={{ fontFamily: 'Inter-Regular', fontSize: 13, color: colors.dusk, textAlign: 'center', lineHeight: 20 }}>
+                  <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: colors.dusk, textAlign: 'center', lineHeight: 22 }}>
                     {upcomingTransits.length > 0
                       ? `${upcomingTransits.length} planetary events in the next 14 days — unlock to see them.`
                       : 'Upcoming transits personalized to your chart'}
                   </Text>
-                  <View style={{ backgroundColor: colors.twilight, borderRadius: 100, paddingVertical: 8, paddingHorizontal: 20, marginTop: 4 }}>
-                    <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 13, color: 'white' }}>
+                  <View style={{ backgroundColor: colors.sage, borderRadius: 100, paddingVertical: 12, paddingHorizontal: 24, marginTop: 4 }}>
+                    <Text style={{ fontFamily: 'Inter-Medium', fontSize: 14, color: 'white' }}>
                       Unlock Premium →
                     </Text>
                   </View>
@@ -384,7 +392,7 @@ export default function TodayScreen() {
               textTransform: 'uppercase',
               marginBottom: 10,
             }}>
-              This Week
+              Weekly Deep Dive
             </Text>
 
             {user?.isPremium ? (
@@ -420,16 +428,16 @@ export default function TodayScreen() {
               /* Free user — locked weekly teaser */
               <Pressable
                 onPress={() => setShowPaywall(true)}
-                style={{ backgroundColor: colors.cloud, borderRadius: 12, padding: 20, gap: 8, alignItems: 'center' }}
+                style={{ backgroundColor: colors.cloud, borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.mist, padding: 24, gap: 10, alignItems: 'center' }}
               >
                 <Text style={{ fontFamily: 'CormorantGaramond-Italic', fontSize: 20, color: colors.fog, opacity: 0.4 }}>
                   Finding your voice…
                 </Text>
-                <Text style={{ fontSize: 18 }}>🔒</Text>
-                <Text style={{ fontFamily: 'Inter-Regular', fontSize: 13, color: colors.dusk, textAlign: 'center', lineHeight: 20 }}>
+                <LockIcon size={16} color={colors.fog} />
+                <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: colors.dusk, textAlign: 'center', lineHeight: 22 }}>
                   Your full weekly reading is waiting
                 </Text>
-                <View style={{ backgroundColor: colors.twilight, borderRadius: 100, paddingVertical: 8, paddingHorizontal: 20, marginTop: 4 }}>
+                <View style={{ backgroundColor: colors.sage, borderRadius: 100, paddingVertical: 8, paddingHorizontal: 20, marginTop: 4 }}>
                   <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 13, color: 'white' }}>
                     Unlock Premium →
                   </Text>
@@ -473,6 +481,60 @@ export default function TodayScreen() {
       />
 
       <PaywallModal visible={showPaywall} onClose={() => setShowPaywall(false)} />
+
+      {/* Transit explanation paywall — free users */}
+      <Modal
+        visible={showTransitPaywall}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowTransitPaywall(false)}
+      >
+        <Pressable
+          style={{ flex: 1, backgroundColor: 'rgba(45,42,38,0.5)', justifyContent: 'flex-end' }}
+          onPress={() => setShowTransitPaywall(false)}
+        >
+          <Pressable
+            onPress={() => {}}
+            style={{
+              backgroundColor: colors.linen,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              padding: 28,
+              gap: 16,
+              alignItems: 'center',
+            }}
+          >
+            <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: colors.mist, marginBottom: 4 }} />
+            <LockIcon size={20} color={colors.fog} />
+            <Text style={{ fontFamily: 'CormorantGaramond-Medium', fontSize: 22, color: colors.night, textAlign: 'center' }}>
+              Transit Explanations
+            </Text>
+            <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, textAlign: 'center', lineHeight: 24 }}>
+              Understand how each planetary movement affects YOUR chart personally — with AI explanations tailored to your natal placements.
+            </Text>
+            <Pressable
+              onPress={() => { setShowTransitPaywall(false); setShowPaywall(true); }}
+              style={({ pressed }) => ({
+                backgroundColor: colors.sage,
+                borderRadius: 100,
+                paddingVertical: 14,
+                paddingHorizontal: 32,
+                marginTop: 4,
+                opacity: pressed ? 0.85 : 1,
+              })}
+            >
+              <Text style={{ fontFamily: 'Inter-Medium', fontSize: 15, color: 'white' }}>
+                Unlock Premium →
+              </Text>
+            </Pressable>
+            <Pressable onPress={() => setShowTransitPaywall(false)}>
+              <Text style={{ fontFamily: 'Inter-Regular', fontSize: 13, color: colors.fog, marginTop: 4 }}>
+                Dismiss
+              </Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -515,9 +577,12 @@ function AskSidereaCard({
         Ask your chart anything. A conversational astrology companion, built just for you.
       </Text>
       {notifyDone ? (
-        <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 13, color: colors.sage, marginTop: 4 }}>
-          ✓ We'll let you know!
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
+          <CheckIcon size={14} color={colors.sage} />
+          <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 13, color: colors.sage }}>
+            We'll let you know!
+          </Text>
+        </View>
       ) : (
         <Pressable
           onPress={handleNotify}

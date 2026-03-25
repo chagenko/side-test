@@ -3,6 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useState, useEffect } from 'react';
 import { colors, gradients } from '../constants/colors';
 import { config } from '../constants/config';
+import { CheckIcon } from './icons/CheckIcon';
 import { getOfferings, purchasePackage, restorePurchases } from '../lib/payments/revenuecat';
 import { useUserStore } from '../lib/store/user-store';
 import type { PurchasesPackage } from 'react-native-purchases';
@@ -116,7 +117,7 @@ export function PaywallModal({ visible, onClose }: Props) {
           {FEATURES.map((feature) => (
             <View key={feature} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
               <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: colors.sage + '30', alignItems: 'center', justifyContent: 'center', marginTop: 2 }}>
-                <Text style={{ fontSize: 11, color: colors.sage }}>✓</Text>
+                <CheckIcon size={12} color={colors.sage} />
               </View>
               <Text style={{ flex: 1, fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, lineHeight: 24 }}>
                 {feature}
