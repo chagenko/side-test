@@ -48,6 +48,11 @@ service cloud.firestore {
         allow read, write: if request.auth != null && request.auth.uid == userId;
       }
 
+      // Daily check-ins (mood + energy): full CRUD by the owner
+      match /checkins/{date} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
       // Deletion request (triggers Cloud Function)
       match /_meta/deleteRequest {
         allow create: if request.auth != null && request.auth.uid == userId;
