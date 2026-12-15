@@ -11,8 +11,11 @@ import { getUserProfile } from '../../lib/firebase/firestore';
 import { colors } from '../../constants/colors';
 import { BackButton } from '../../components/BackButton';
 
+type Mode = 'signup' | 'signin';
+
 type ErrorState =
   | { type: 'wrong-password' }
+  | { type: 'account-exists' }
   | { type: 'reset-sent'; email: string }
   | { type: 'generic'; message: string }
   | null;
@@ -27,49 +30,63 @@ export default function AuthScreen() {
   const [isLoading, setIsLoading]   = useState(false);
   const [isGuest, setIsGuest]       = useState(false);
   const [error, setError]           = useState<ErrorState>(null);
+  const [mode, setMode]             = useState<Mode>('signup');
+
+  function switchMode(next: Mode) {
+    setMode(next);
+    setError(null);
+  }
 
   const isValid = email.includes('@') && password.length >= 8;
 
+  /**
+   * Explicit sign-up / sign-in. Firebase's email-enumeration protection returns the
+   * same error for "unknown email" and "wrong password", so a combined
+   * "try sign-in, else sign up" flow can never detect new users.
+   */
   async function handleContinue() {
     if (!isValid || isLoading) return;
     setError(null);
     setIsLoading(true);
 
     try {
-      // 1. Try sign-in first (returning user)
+      if (mode === 'signup') {
+        try {
+          await signUp(email.trim(), password);
+        } catch (e: unknown) {
+          const code = (e as { code?: string }).code;
+          if (code === 'auth/email-already-in-use') {
+            setMode('signin');
+            setError({ type: 'account-exists' });
+            return;
+          }
+          throw e;
+        }
+        updateUser({ email: email.trim() });
+        router.push('/onboarding/chart-reveal');
+        return;
+      }
+
+      // Sign in (returning user)
       try {
-        const firebaseUser = await signIn(email, password);
+        const firebaseUser = await signIn(email.trim(), password);
         const profile = await getUserProfile(firebaseUser.uid);
-        setUser(profile ?? { uid: firebaseUser.uid, email });
-        // If profile exists and onboarding is complete → Today
-        // Otherwise → complete onboarding (e.g. account created without birth data)
+        setUser(profile ?? { uid: firebaseUser.uid, email: email.trim() });
         if (profile?.onboardingComplete) {
           router.replace('/(tabs)/today');
         } else {
-          updateUser({ email, password });
           router.push('/onboarding/birth-date');
         }
-        return;
-      } catch (signInErr: unknown) {
-        const code = (signInErr as { code?: string }).code;
-        if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+      } catch (e: unknown) {
+        const code = (e as { code?: string }).code;
+        if (code === 'auth/wrong-password' || code === 'auth/invalid-credential' || code === 'auth/user-not-found') {
           setError({ type: 'wrong-password' });
           return;
         }
-        if (code !== 'auth/user-not-found' && code !== 'auth/invalid-email') {
-          // Unexpected error — surface it
-          throw signInErr;
-        }
-        // auth/user-not-found → new user, continue to sign-up flow below
+        throw e;
       }
-
-      // 2. New user → store credentials and proceed to chart-reveal (signUp happens there)
-      updateUser({ email, password });
-      router.push('/onboarding/chart-reveal');
-
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : 'Something went wrong. Please try again.';
-      setError({ type: 'generic', message: msg });
+      setError({ type: 'generic', message: friendlyAuthError(e) });
     } finally {
       setIsLoading(false);
     }
@@ -92,7 +109,8 @@ export default function AuthScreen() {
     setIsGuest(true);
     try {
       await signInAnonymously();
-      router.replace('/(tabs)/today');
+      // Guests still need a profile + natal chart, otherwise Today/Chart stay empty
+      router.push('/onboarding/chart-reveal');
     } catch {
       setIsGuest(false);
     }
@@ -115,13 +133,15 @@ export default function AuthScreen() {
 
           <View style={{ gap: 10, marginBottom: 40 }}>
             <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 11, color: colors.fog, letterSpacing: 2, textTransform: 'uppercase' }}>
-              Create Account
+              {mode === 'signup' ? 'Create Account' : 'Welcome Back'}
             </Text>
             <Text style={{ fontFamily: 'CormorantGaramond-Regular', fontSize: 38, color: colors.night, lineHeight: 46 }}>
-              Save your{'\n'}chart.
+              {mode === 'signup' ? <>Save your{'\n'}chart.</> : <>Sign in to{'\n'}your chart.</>}
             </Text>
             <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, lineHeight: 25 }}>
-              New here? We'll create your account. Already registered? We'll sign you in.
+              {mode === 'signup'
+                ? 'Create an account so your chart and journal are safe on every device.'
+                : 'Use the email and password you registered with.'}
             </Text>
           </View>
 
@@ -165,7 +185,8 @@ export default function AuthScreen() {
                   placeholder="Min. 8 characters"
                   placeholderTextColor={colors.fog}
                   secureTextEntry={!showPassword}
-                  autoComplete="password"
+                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                  textContentType={mode === 'signup' ? 'newPassword' : 'password'}
                   style={{
                     backgroundColor: colors.cloud,
                     borderRadius: 12,
@@ -193,7 +214,7 @@ export default function AuthScreen() {
             {error?.type === 'wrong-password' && (
               <View style={{ gap: 8 }}>
                 <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: colors.mars }}>
-                  Incorrect password for this email.
+                  Email or password is incorrect.
                 </Text>
                 <Pressable onPress={handleResetPassword}>
                   <Text style={{ fontFamily: 'Inter-Medium', fontSize: 14, color: colors.twilight }}>
@@ -201,6 +222,12 @@ export default function AuthScreen() {
                   </Text>
                 </Pressable>
               </View>
+            )}
+
+            {error?.type === 'account-exists' && (
+              <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: colors.dusk }}>
+                You already have an account with this email. Enter your password to sign in.
+              </Text>
             )}
 
             {error?.type === 'reset-sent' && (
@@ -234,9 +261,19 @@ export default function AuthScreen() {
               <ActivityIndicator color={colors.linen} />
             ) : (
               <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 16, color: isValid ? colors.linen : colors.fog }}>
-                Continue
+                {mode === 'signup' ? 'Create account' : 'Sign in'}
               </Text>
             )}
+          </Pressable>
+
+          {/* Mode switch */}
+          <Pressable
+            onPress={() => switchMode(mode === 'signup' ? 'signin' : 'signup')}
+            style={({ pressed }) => ({ paddingVertical: 6, alignItems: 'center', opacity: pressed ? 0.7 : 1 })}
+          >
+            <Text style={{ fontFamily: 'Inter-Medium', fontSize: 14, color: colors.twilight }}>
+              {mode === 'signup' ? 'Already have an account? Sign in' : 'New here? Create an account'}
+            </Text>
           </Pressable>
 
           {/* Guest */}
@@ -257,4 +294,15 @@ export default function AuthScreen() {
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
+}
+
+function friendlyAuthError(e: unknown): string {
+  const code = (e as { code?: string }).code ?? '';
+  switch (code) {
+    case 'auth/invalid-email':          return 'That email address does not look right.';
+    case 'auth/weak-password':          return 'Please choose a stronger password (min. 8 characters).';
+    case 'auth/too-many-requests':      return 'Too many attempts. Please wait a moment and try again.';
+    case 'auth/network-request-failed': return 'No connection. Check your internet and try again.';
+    default:                            return 'Something went wrong. Please try again.';
+  }
 }

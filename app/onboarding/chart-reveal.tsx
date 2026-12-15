@@ -11,7 +11,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { useUserStore } from '../../lib/store/user-store';
-import { signUp } from '../../lib/firebase/auth';
+import { getCurrentUser } from '../../lib/firebase/auth';
 import { setUserProfile } from '../../lib/firebase/firestore';
 import { functions } from '../../lib/firebase/config';
 import { httpsCallable } from 'firebase/functions';
@@ -60,21 +60,16 @@ export default function ChartRevealScreen() {
 
   useEffect(() => {
     async function createAccount() {
-      if (!user?.email) {
-        // Edge case: no email (skipped somehow) — still animate
-        animateReveal();
-        setStatus('ready');
-        return;
-      }
-
       try {
-        // Generate a secure password from birth data as seed (user set their own password on auth screen)
-        const firebaseUser = await signUp(user.email, user.password ?? '');
+        // Account (email or guest) was created on the auth screen
+        const firebaseUser = getCurrentUser();
+        if (!firebaseUser || !user) throw new Error('Your session expired. Please go back and sign in again.');
 
         // Persist base profile to Firestore
         await setUserProfile(firebaseUser.uid, {
           uid:           firebaseUser.uid,
-          email:         user.email,
+          email:         user?.email ?? firebaseUser.email ?? undefined,
+          isGuest:       firebaseUser.isAnonymous,
           birthDate:     user.birthDate,
           birthTime:     user.birthTime,
           birthCity:     user.birthCity,
@@ -85,7 +80,6 @@ export default function ChartRevealScreen() {
           intents:       user.intents,
           referralCode:  user.referralCode,
           sunSign:       getSunSign(user.birthDate ?? '') as any,
-          isPremium:     false,
           createdAt:     new Date().toISOString(),
         });
 

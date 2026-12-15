@@ -9,6 +9,7 @@ import { useJournalStore } from '../../lib/store/journal-store';
 import { saveJournalEntry } from '../../lib/firebase/firestore';
 import { PaywallModal } from '../../components/PaywallModal';
 import { CheckIcon } from '../../components/icons/CheckIcon';
+import { LockIcon } from '../../components/icons/LockIcon';
 import { SparkleIcon } from '../../components/icons/SparkleIcon';
 import { FlameIcon } from '../../components/icons/FlameIcon';
 import { colors } from '../../constants/colors';
@@ -365,6 +366,7 @@ export default function JournalScreen() {
               onPress={() => setShowPaywall(true)}
               style={{ backgroundColor: colors.cloud, borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.mist, padding: 24, alignItems: 'center', gap: 10, marginTop: 8 }}
             >
+              <LockIcon size={16} color={colors.fog} />
               <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 10, color: colors.fog, letterSpacing: 2, textTransform: 'uppercase' }}>
                 Your Patterns
               </Text>

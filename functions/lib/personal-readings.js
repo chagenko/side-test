@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.personalReadings = void 0;
+const models_1 = require("./models");
 const functions = require("firebase-functions/v2");
 const admin = require("firebase-admin");
 const scheduler_1 = require("firebase-functions/v2/scheduler");
@@ -41,13 +42,14 @@ Respond with valid JSON only:
   "intention": "a poetic intention max 15 words"
 }`;
     const msg = await client.messages.create({
-        model: 'claude-sonnet-4-5-20251001',
+        model: models_1.MODEL_READING,
         max_tokens: 1100,
         temperature: 0.7,
         system: SYSTEM_PROMPT,
         messages: [{ role: 'user', content: prompt }],
     });
-    const text = msg.content[0].type === 'text' ? msg.content[0].text : '{}';
+    const raw = msg.content[0].type === 'text' ? msg.content[0].text : '{}';
+    const text = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
     const content = JSON.parse(text);
     await db.doc(`users/${userId}/readings/${date}`).set({
         ...content,

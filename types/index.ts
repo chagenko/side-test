@@ -3,6 +3,7 @@
 export interface UserProfile {
   uid?: string;
   email?: string;
+  isGuest?: boolean;
   password?: string;          // Held in memory only during onboarding, never persisted
   displayName?: string;
   birthDate?: string;         // ISO date: YYYY-MM-DD
@@ -114,15 +115,19 @@ export interface Transit {
 export interface ReadingContent {
   headline: string;
   energy: string;
+  energyContext?:        string; // e.g. "Sun □ Saturn · House 10 · Purpose"
   focus: string;
   doThis: string;      // "Embrace …"
   avoidThis: string;   // "Release …"
   reflection: string;
   intention: string;
   // Premium life-area sections (optional — old cached readings without them still render)
-  relationships?: string;
-  career?:        string;
-  innerWorld?:    string;
+  relationships?:        string;
+  relationshipsContext?: string; // e.g. "Venus △ Jupiter · House 7 · Partnerships"
+  career?:               string;
+  careerContext?:        string; // e.g. "Mars ☌ Saturn · House 10 · Ambition"
+  innerWorld?:           string;
+  innerWorldContext?:    string; // e.g. "Moon in Pisces · House 12 · Depths"
 }
 
 export interface DailyReading extends ReadingContent {

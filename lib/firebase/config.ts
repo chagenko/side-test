@@ -1,6 +1,8 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getFirestore } from 'firebase/firestore';
-import { getAuth } from 'firebase/auth';
+import { Platform } from 'react-native';
+import * as FirebaseAuth from 'firebase/auth';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getFunctions } from 'firebase/functions';
 
 const firebaseConfig = {
@@ -15,7 +17,26 @@ const firebaseConfig = {
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 
 export const db        = getFirestore(app);
-export const auth      = getAuth(app);
+/**
+ * On native, Firebase Auth defaults to in-memory persistence: users would be logged out
+ * on every app restart. getReactNativePersistence only exists in the RN build of
+ * firebase/auth (Metro picks it), so it is looked up at runtime instead of typed.
+ */
+function createAuth(): FirebaseAuth.Auth {
+  if (Platform.OS === 'web') return FirebaseAuth.getAuth(app);
+  const rn = FirebaseAuth as unknown as {
+    getReactNativePersistence?: (storage: typeof AsyncStorage) => FirebaseAuth.Persistence;
+  };
+  try {
+    return FirebaseAuth.initializeAuth(app, rn.getReactNativePersistence
+      ? { persistence: rn.getReactNativePersistence(AsyncStorage) }
+      : undefined);
+  } catch {
+    return FirebaseAuth.getAuth(app); // already initialised (fast refresh)
+  }
+}
+
+export const auth      = createAuth();
 export const functions = getFunctions(app, 'europe-west1');
 
 export default app;

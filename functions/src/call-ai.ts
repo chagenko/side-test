@@ -1,3 +1,4 @@
+import { MODEL_FAST } from './models';
 import * as admin from 'firebase-admin';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { defineSecret } from 'firebase-functions/params';
@@ -8,7 +9,7 @@ if (!admin.apps.length) admin.initializeApp();
 const anthropicKey = defineSecret('ANTHROPIC_API_KEY');
 
 // Allowed models for on-demand calls from the app (transit explanations only)
-const ALLOWED_MODELS = ['claude-haiku-4-5-20251001'];
+const ALLOWED_MODELS = [MODEL_FAST];
 
 const MAX_TOKENS = 800;
 

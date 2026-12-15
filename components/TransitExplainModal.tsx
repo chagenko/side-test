@@ -8,8 +8,7 @@ import {
   Platform,
 } from 'react-native';
 import { useState, useEffect } from 'react';
-import { httpsCallable } from 'firebase/functions';
-import { functions } from '../lib/firebase/config';
+import { explainTransit } from '../lib/ai/client';
 import { colors } from '../constants/colors';
 import type { Transit } from '../types';
 
@@ -53,29 +52,12 @@ export function TransitExplainModal({ transit, onClose }: Props) {
       setError(null);
 
       try {
-        const callAI = httpsCallable<
-          { prompt: string; systemPrompt: string; model: string; temperature: number },
-          { content: string }
-        >(functions, 'callAI');
-
-        const prompt = `Explain this astrological transit in 3-4 sentences:
-Transit: ${capitalize(transit.transitingPlanet)} ${transit.aspectType} natal ${capitalize(transit.natalPlanet)}
-Orb: ${transit.orb}° (${transit.isApplying ? 'applying' : 'separating'})
-Significance: ${transit.significance}
-
-Be warm, specific, and psychologically grounded. Use second person. No jargon without explanation.`;
-
-        const result = await callAI({
-          prompt,
-          systemPrompt: 'You are Siderea\'s astrological guide — warm, wise, psychologically grounded. Western astrology + Jungian psychology. Concrete and actionable. Second person. English.',
-          model: 'claude-haiku-4-5-20251001',
-          temperature: 0.5,
-          maxTokens: 300,
-        } as Parameters<typeof callAI>[0]);
-
-        setExplanation(result.data.content);
-      } catch {
-        setError('Could not load explanation. Please try again.');
+        setExplanation(await explainTransit(transit));
+      } catch (e: unknown) {
+        const code = (e as { code?: string }).code;
+        setError(code === 'functions/resource-exhausted'
+          ? 'You have explored a lot of transits today. More tomorrow.'
+          : 'Could not load explanation. Please try again.');
       } finally {
         setIsLoading(false);
       }

@@ -2,13 +2,15 @@ import { ScrollView, View, Text, Pressable, Switch, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
+import { httpsCallable } from 'firebase/functions';
 import { useUserStore } from '../../lib/store/user-store';
 import { signOut, deleteAccount, isGuestUser } from '../../lib/firebase/auth';
-import { deleteUserData } from '../../lib/firebase/firestore';
-import { setUserProfile } from '../../lib/firebase/firestore';
+import { deleteUserData, setUserProfile } from '../../lib/firebase/firestore';
+import { functions } from '../../lib/firebase/config';
 import { PaywallModal } from '../../components/PaywallModal';
 import { colors } from '../../constants/colors';
 import { config } from '../../constants/config';
+import type { UserProfile } from '../../types';
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -150,6 +152,11 @@ export default function SettingsScreen() {
           )}
         </View>
 
+        {/* Dev Tools — only visible for @siderea.app emails */}
+        {user?.email?.endsWith('@siderea.app') && (
+          <DevTools user={user} updateUser={updateUser} />
+        )}
+
         {/* Legal */}
         <View style={{ alignItems: 'center', gap: 4 }}>
           <Text style={{ fontFamily: 'Inter-Regular', fontSize: 12, color: colors.fog }}>
@@ -165,6 +172,129 @@ export default function SettingsScreen() {
     </SafeAreaView>
   );
 }
+
+// ── Dev Tools ─────────────────────────────────────────────────────────────────
+
+function DevTools({
+  user,
+  updateUser,
+}: {
+  user: UserProfile;
+  updateUser: (patch: Partial<UserProfile>) => void;
+}) {
+  const [pipelineLog, setPipelineLog] = useState<string[]>([]);
+  const [isRunning, setIsRunning] = useState(false);
+
+  async function handleTogglePremium() {
+    const newValue = !user.isPremium;
+    try {
+      // Server-side toggle: requires a verified @siderea.app email (Firestore rules block client writes)
+      await httpsCallable<{ isPremium: boolean }, { isPremium: boolean }>(functions, 'devSetPremium')({ isPremium: newValue });
+      updateUser({ isPremium: newValue });
+    } catch {
+      setPipelineLog(l => [...l, 'devSetPremium failed — is your @siderea.app email verified?']);
+    }
+  }
+
+  async function handleRunPipeline() {
+    if (isRunning) return;
+    setIsRunning(true);
+    const lines: string[] = ['Starting pipeline…'];
+    setPipelineLog([...lines]);
+
+    const log = (msg: string) => {
+      lines.push(msg);
+      setPipelineLog([...lines]);
+    };
+
+    // Step 1: generateReading (exercises Anthropic API + Firestore write)
+    try {
+      log('→ generateReading…');
+      const fn = httpsCallable<Record<string, never>, { reading: unknown; source: string }>(
+        functions, 'generateReading',
+      );
+      const result = await fn();
+      log(`✓ generateReading: ${result.data.source}`);
+    } catch (e: unknown) {
+      log(`✗ generateReading: ${e instanceof Error ? e.message : String(e)}`);
+    }
+
+    log('Pipeline complete.');
+    setIsRunning(false);
+  }
+
+  return (
+    <View>
+      <Text style={{
+        fontFamily: 'Inter-SemiBold',
+        fontSize: 11,
+        color: colors.mars,
+        letterSpacing: 2,
+        textTransform: 'uppercase',
+        marginBottom: 12,
+      }}>
+        Dev Tools
+      </Text>
+      <View style={{ backgroundColor: colors.cloud, borderRadius: 12, overflow: 'hidden' }}>
+
+        {/* Toggle Premium */}
+        <Pressable
+          onPress={handleTogglePremium}
+          style={({ pressed }) => ({
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            padding: 16,
+            opacity: pressed ? 0.75 : 1,
+          })}
+        >
+          <Text style={{ fontFamily: 'Inter-Medium', fontSize: 15, color: colors.night }}>
+            {user.isPremium ? 'Switch to Free' : 'Switch to Premium'}
+          </Text>
+          <Text style={{
+            fontFamily: 'Inter-SemiBold',
+            fontSize: 12,
+            color: user.isPremium ? colors.twilight : colors.sage,
+          }}>
+            {user.isPremium ? 'Premium' : 'Free'}
+          </Text>
+        </Pressable>
+
+        <View style={{ height: 1, backgroundColor: colors.mist, marginHorizontal: 16 }} />
+
+        {/* Run pipeline */}
+        <Pressable
+          onPress={handleRunPipeline}
+          disabled={isRunning}
+          style={({ pressed }) => ({
+            padding: 16,
+            opacity: pressed || isRunning ? 0.6 : 1,
+          })}
+        >
+          <Text style={{ fontFamily: 'Inter-Medium', fontSize: 15, color: isRunning ? colors.fog : colors.night }}>
+            {isRunning ? 'Running pipeline…' : 'Run Daily Pipeline'}
+          </Text>
+        </Pressable>
+
+        {/* Pipeline log */}
+        {pipelineLog.length > 0 && (
+          <View style={{ paddingHorizontal: 16, paddingBottom: 14, gap: 2 }}>
+            {pipelineLog.map((line, i) => (
+              <Text
+                key={i}
+                style={{ fontFamily: 'Inter-Regular', fontSize: 11, color: colors.dusk, lineHeight: 18 }}
+              >
+                {line}
+              </Text>
+            ))}
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
+// ── SettingRow ─────────────────────────────────────────────────────────────────
 
 function SettingRow({
   label,

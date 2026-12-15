@@ -40,3 +40,15 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Firebase emulator / CLI logs
+firebase-debug.log
+firebase-debug.*.log
+firestore-debug.log
+ui-debug.log
+
+# local backups
+.wip-backup-*.patch
+
+# Claude Code local settings
+.claude/settings.local.json

@@ -20,7 +20,7 @@ exports.deleteUser = (0, firestore_1.onDocumentCreated)({
     functions.logger.info(`Deleting all data for user ${userId}`);
     const userRef = db.collection('users').doc(userId);
     // Delete sub-collections
-    const subCollections = ['chart', 'readings', 'journal', 'transits', '_meta'];
+    const subCollections = ['chart', 'readings', 'journal', 'transits', 'checkins', 'transitExplanations', '_meta'];
     await Promise.allSettled(subCollections.map(async (sub) => {
         const snap = await userRef.collection(sub).get();
         const batch = db.batch();

@@ -1,3 +1,7 @@
+import { MODEL_READING, MODEL_FAST } from './models';
+import { consumeQuota } from './ai-guard';
+
+const SIGNS = ['aries','taurus','gemini','cancer','leo','virgo','libra','scorpio','sagittarius','capricorn','aquarius','pisces'];
 import * as functions from 'firebase-functions/v2';
 import * as admin from 'firebase-admin';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
@@ -11,7 +15,12 @@ const anthropicKey = defineSecret('ANTHROPIC_API_KEY');
 
 const SYSTEM_PROMPT = `You are Siderea's astrological guide — warm, wise, psychologically grounded.
 Uses Western astrology + Jungian psychology. Concrete and actionable. No fear-mongering. Second person. English.
-When generating life-area sections (relationships, career, innerWorld), each section MUST reference a DIFFERENT transit from the active transits list.`;
+When generating life-area sections (relationships, career, innerWorld), each section MUST reference a DIFFERENT transit from the active transits list.
+
+CRITICAL LANGUAGE RULE — applies to all main reading fields (headline, energy, focus, relationships, career, innerWorld, doThis, avoidThis, reflection, intention):
+Write as a wise, warm friend — not an astrologer. NEVER use astrological jargon in the main text: no "transit", no "house", no "aspect", no "natal", no planet names, no sign names, no aspect types (trine, square, conjunction, etc.), no degree symbols.
+Translate everything into human, emotional, specific language. "Something is shifting in how you connect with others" not "Venus is transiting your 7th house."
+The technical basis appears ONLY in the separate *Context fields, never in the main text.`;
 
 interface StoredPosition {
   planet: string;
@@ -43,30 +52,52 @@ function buildPersonalPrompt(
   const moon = positions.find(p => p.planet === 'moon');
   const top5 = transits.slice(0, 5);
 
+  // Build compact transit labels for context captions, e.g. "Venus △ Jupiter"
+  const ASPECT_SYMBOL: Record<string, string> = {
+    trine: '△', sextile: '⚹', square: '□',
+    conjunction: '☌', opposition: '☍',
+  };
+  const transitLabel = (t: StoredTransit) => {
+    const sym = ASPECT_SYMBOL[t.aspectType.toLowerCase()] ?? t.aspectType;
+    return `${capitalize(t.transitingPlanet)} ${sym} ${capitalize(t.natalPlanet)}`;
+  };
+
   return `Generate a personalized daily reading for ${date}.
 
 NATAL CHART:
-- Sun: ${capitalize(sun?.sign ?? '?')} (${sun?.degree?.toFixed(1)}°)${sun?.house ? ` House ${sun.house}` : ''}
-- Moon: ${capitalize(moon?.sign ?? '?')} (${moon?.degree?.toFixed(1)}°)${moon?.house ? ` House ${moon.house}` : ''}
+- Sun: ${capitalize(sun?.sign ?? '?')} (${sun?.degree?.toFixed(1)}°)${sun?.house ? ` · House ${sun.house}` : ''}
+- Moon: ${capitalize(moon?.sign ?? '?')} (${moon?.degree?.toFixed(1)}°)${moon?.house ? ` · House ${moon.house}` : ''}
 - Rising: ${capitalize(ascendant)}
 
-ACTIVE TRANSITS TODAY:
+ACTIVE TRANSITS TODAY (use these as the astrological basis):
 ${top5.length > 0
-  ? top5.map(t => `- ${capitalize(t.transitingPlanet)} ${t.aspectType} natal ${capitalize(t.natalPlanet)} (orb: ${t.orb}°, ${t.significance})`).join('\n')
-  : 'No major transits'}
+  ? top5.map((t, i) => `${i + 1}. ${transitLabel(t)} (orb: ${t.orb.toFixed(1)}°, ${t.significance})`).join('\n')
+  : 'No major transits today — draw from natal chart themes'}
+
+LANGUAGE RULE: Main text fields must use warm, jargon-free language — no planet names, sign names, house numbers, or aspect terms. Speak like a wise friend. All technical detail goes ONLY in the *Context fields.
+
+CONTEXT FIELD FORMAT — compact caption for each section:
+- Use aspect symbol: △ trine · ⚹ sextile · □ square · ☌ conjunction · ☍ opposition
+- Format: "Planet1 △ Planet2 · House N · Theme" (e.g. "Venus △ Jupiter · House 7 · Partnerships")
+- Or for natal placement only: "Moon in Pisces · House 12 · Inner Life"
+- Keep under 50 characters. Omit house if not relevant.
 
 Respond with valid JSON only:
 {
-  "headline": "evocative sentence max 12 words",
-  "energy": "2-3 sentences about the day's energy",
-  "focus": "1-2 sentences on where to direct attention",
-  "relationships": "2-3 sentences. Reference Venus, 7th house, or Moon/Venus aspects.",
-  "career": "2-3 sentences. Reference Saturn/Mars, 10th house, or Sun aspects.",
-  "innerWorld": "2-3 sentences. Reference Moon sign/phase, 12th house, or Neptune.",
-  "doThis": "starts with 'Embrace'",
-  "avoidThis": "starts with 'Release'",
-  "reflection": "a contemplative journaling question",
-  "intention": "a poetic intention max 15 words"
+  "headline": "evocative sentence max 12 words — no jargon",
+  "energy": "2-3 sentences about the day's overall feeling and tone — warm, human language only",
+  "energyContext": "compact astrological basis, e.g. 'Sun □ Saturn · House 10 · Purpose'",
+  "focus": "1-2 sentences on where to direct attention today — warm, human language only",
+  "relationships": "2-3 sentences about connection, love, or closeness today — warm, human language only",
+  "relationshipsContext": "compact astrological basis, e.g. 'Venus △ Jupiter · House 7 · Partnerships'",
+  "career": "2-3 sentences about work, ambition, or daily structure today — warm, human language only",
+  "careerContext": "compact astrological basis, e.g. 'Mars ☌ Saturn · House 10 · Ambition'",
+  "innerWorld": "2-3 sentences about inner life, emotions, or what's stirring beneath the surface — warm, human language only",
+  "innerWorldContext": "compact astrological basis, e.g. 'Moon in Pisces · House 12 · Depths'",
+  "doThis": "starts with 'Embrace' — no jargon",
+  "avoidThis": "starts with 'Release' — no jargon",
+  "reflection": "a contemplative journaling question — warm, accessible",
+  "intention": "a poetic intention max 15 words — no jargon"
 }`;
 }
 
@@ -126,6 +157,7 @@ export const generateReading = onCall(
       }
 
       // Need natal chart
+      await consumeQuota(request, 'reading');
       const chartSnap = await db.doc(`users/${userId}/chart/natal`).get();
       if (!chartSnap.exists) {
         throw new HttpsError('failed-precondition', 'Natal chart not found. Complete onboarding first.');
@@ -143,14 +175,15 @@ export const generateReading = onCall(
       const prompt = buildPersonalPrompt(date, positions, ascendant, transits);
 
       const msg = await client.messages.create({
-        model:      'claude-sonnet-4-5-20251001',
-        max_tokens: 1100,
+        model:      MODEL_READING,
+        max_tokens: 1400,
         temperature: 0.7,
         system:  SYSTEM_PROMPT,
         messages: [{ role: 'user', content: prompt }],
       });
 
-      const text = msg.content[0].type === 'text' ? msg.content[0].text : '{}';
+      const raw = msg.content[0].type === 'text' ? msg.content[0].text : '{}';
+      const text = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
       let content: Record<string, string>;
       try {
         content = JSON.parse(text);
@@ -174,7 +207,10 @@ export const generateReading = onCall(
     } else {
       // ── Generic sun-sign horoscope ─────────────────────────────────────────
 
-      const sunSign: string = userProfile.sunSign ?? 'aries';
+      // sunSign is client-writable: never trust it as a cache key or prompt input
+      const rawSign = String(userProfile.sunSign ?? 'aries').toLowerCase();
+      if (!SIGNS.includes(rawSign)) throw new HttpsError('failed-precondition', 'Invalid sun sign');
+      const sunSign: string = rawSign;
 
       // Return cached if exists
       const cacheId = `${date}_${sunSign}`;
@@ -183,17 +219,19 @@ export const generateReading = onCall(
         return { reading: cachedSnap.data(), source: 'cache' };
       }
 
+      await consumeQuota(request, 'reading');
       const prompt = buildGenericPrompt(sunSign, date);
 
       const msg = await client.messages.create({
-        model:       'claude-haiku-4-5-20251001',
+        model:       MODEL_FAST,
         max_tokens:  500,
         temperature: 0.6,
         system:  SYSTEM_PROMPT,
         messages: [{ role: 'user', content: prompt }],
       });
 
-      const text = msg.content[0].type === 'text' ? msg.content[0].text : '{}';
+      const raw = msg.content[0].type === 'text' ? msg.content[0].text : '{}';
+      const text = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
       let content: Record<string, string>;
       try {
         content = JSON.parse(text);

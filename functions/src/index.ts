@@ -1,10 +1,14 @@
+import './global-options'; // must stay first
 export { dailyEphemeris }                                            from './daily-ephemeris';
 export { genericHoroscopes }                                         from './generic-horoscopes';
 export { userTransits }                                              from './user-transits';
 export { personalReadings }                                          from './personal-readings';
 export { morningNotifications, transitAlertNotifications }           from './notifications';
 export { deleteUser }                                                from './delete-user';
-export { callAI }                                                    from './call-ai';
+export { explainTransit }                                            from './explain-transit';
+export { revenuecatWebhook }                                         from './revenuecat-webhook';
+export { devSetPremium }                                             from './dev-premium';
+// callAI (open prompt proxy) removed on purpose — see explain-transit.ts
 export { calculateChart }                                            from './calculate-chart';
 export { generateReading }                                           from './generate-reading';
 export { generateWeeklyReadings, generateWeeklyReadingCallable }     from './generate-weekly-reading';

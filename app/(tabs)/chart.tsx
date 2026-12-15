@@ -83,18 +83,24 @@ export default function ChartScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRecalculating, setIsRecalculating] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
+  const [chartMissing, setChartMissing] = useState(false); // doc doesn't exist vs load error
   const [showPaywall, setShowPaywall] = useState(false);
   const [showAllAspects, setShowAllAspects] = useState(false);
 
   const loadChart = useCallback(async () => {
     if (!user?.uid) {
+      console.log('[ChartScreen] loadChart: no user uid, bailing');
       setIsLoading(false);
       return;
     }
+
+    console.log('[ChartScreen] loadChart: start for uid', user.uid);
     setIsLoading(true);
     setTimedOut(false);
+    setChartMissing(false);
 
     const timeout = setTimeout(() => {
+      console.warn('[ChartScreen] loadChart: timed out after 10s');
       setTimedOut(true);
       setIsLoading(false);
     }, 10_000);
@@ -102,13 +108,27 @@ export default function ChartScreen() {
     try {
       const data = await getNatalChart(user.uid);
       clearTimeout(timeout);
-      setChart(data);
-    } catch {
+      console.log('[ChartScreen] loadChart: getNatalChart returned', data ? 'chart object' : 'null');
+
+      if (data === null) {
+        // Distinguish: doc missing vs bad format — both return null from getNatalChart
+        // chartMissing = true triggers "Calculate my chart" button
+        setChartMissing(true);
+        setChart(null);
+      } else {
+        console.log('[ChartScreen] loadChart: positions count:', data.positions?.length);
+        console.log('[ChartScreen] loadChart: ascendant:', data.ascendant, 'houses:', data.houses?.length);
+        setChart(data);
+        setChartMissing(false);
+      }
+    } catch (err) {
       clearTimeout(timeout);
+      console.error('[ChartScreen] loadChart: unexpected error:', err);
       setChart(null);
     } finally {
       clearTimeout(timeout);
       setIsLoading(false);
+      console.log('[ChartScreen] loadChart: done, isLoading → false');
     }
   }, [user?.uid]);
 
@@ -150,12 +170,28 @@ export default function ChartScreen() {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.linen, alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator color={colors.twilight} size="large" />
+        <Text style={{ fontFamily: 'Inter-Regular', fontSize: 13, color: colors.fog, marginTop: 12 }}>
+          Loading your chart…
+        </Text>
       </SafeAreaView>
     );
   }
 
   if (!chart) {
-    const canRecalculate = !!(user?.birthDate && user?.birthLat && user?.birthLon);
+    const canCalculate = !!(user?.birthDate && user?.birthLat && user?.birthLon);
+    const headlineText = timedOut
+      ? 'Chart unavailable.'
+      : chartMissing
+        ? 'No chart found.'
+        : 'Chart unavailable.';
+    const bodyText = timedOut
+      ? 'Loading took too long. Tap below to retry.'
+      : chartMissing && canCalculate
+        ? 'Your birth data is ready. Tap below to calculate your natal chart.'
+        : chartMissing
+          ? 'Complete your birth date and location in Settings to calculate your chart.'
+          : 'Something went wrong loading your chart. Tap below to retry.';
+
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.linen }}>
         <View style={{ flex: 1, paddingHorizontal: 32, paddingTop: 24 }}>
@@ -169,16 +205,16 @@ export default function ChartScreen() {
               </View>
             </View>
             <Text style={{ fontFamily: 'CormorantGaramond-Medium', fontSize: 22, color: colors.night, textAlign: 'center' }}>
-              {timedOut ? 'Chart calculation failed.' : 'Your chart is being calculated'}
+              {headlineText}
             </Text>
             <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: colors.dusk, textAlign: 'center', lineHeight: 22 }}>
-              {timedOut
-                ? 'The calculation took too long. Tap below to try again.'
-                : 'This may take a moment after completing onboarding. Make sure your birth date, time, and location are entered.'}
+              {bodyText}
             </Text>
-            {canRecalculate ? (
+
+            {/* Primary action: Calculate (if doc missing + has birth data) or Retry */}
+            {canCalculate ? (
               <Pressable
-                onPress={handleRecalculate}
+                onPress={chartMissing && !timedOut ? handleRecalculate : loadChart}
                 disabled={isRecalculating}
                 style={({ pressed }) => ({
                   backgroundColor: isRecalculating ? colors.mist : colors.night,
@@ -193,7 +229,7 @@ export default function ChartScreen() {
                   <ActivityIndicator color={colors.linen} size="small" />
                 ) : (
                   <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 15, color: colors.linen }}>
-                    {timedOut ? 'Retry Calculation' : 'Try Again'}
+                    {chartMissing && !timedOut ? 'Calculate my chart →' : 'Retry'}
                   </Text>
                 )}
               </Pressable>
@@ -210,7 +246,7 @@ export default function ChartScreen() {
                 })}
               >
                 <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 15, color: colors.linen }}>
-                  Try Again
+                  Retry
                 </Text>
               </Pressable>
             )}

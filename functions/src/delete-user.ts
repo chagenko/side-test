@@ -23,7 +23,7 @@ export const deleteUser = onDocumentCreated(
     const userRef = db.collection('users').doc(userId);
 
     // Delete sub-collections
-    const subCollections = ['chart', 'readings', 'journal', 'transits', '_meta'];
+    const subCollections = ['chart', 'readings', 'journal', 'transits', 'checkins', 'transitExplanations', '_meta'];
     await Promise.allSettled(
       subCollections.map(async (sub) => {
         const snap = await userRef.collection(sub).get();

@@ -189,14 +189,21 @@ export function ChartWheel({ chart, isPremium, size = 320, onUnlock }: ChartWhee
   }
 
   return (
-    <View style={{ alignItems: 'center' }}>
+    <View style={{
+      alignItems: 'center',
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.06,
+      shadowRadius: 4,
+      elevation: 2,
+    }}>
       <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
 
         {/* ── Zodiac outer ring ── */}
         {SIGN_ORDER.map((sign, i) => {
           const startLon = i * 30;
           const endLon   = startLon + 30;
-          const fill     = i % 2 === 0 ? colors.cloud : '#FFFFFF';
+          const fill     = i % 2 === 0 ? colors.cloud : colors.linen;
           return (
             <Path
               key={sign}
@@ -288,7 +295,7 @@ export function ChartWheel({ chart, isPremium, size = 320, onUnlock }: ChartWhee
               x1={p1.x} y1={p1.y}
               x2={p2.x} y2={p2.y}
               stroke={aspectColor(asp.type)}
-              strokeWidth={0.75}
+              strokeWidth={1}
               opacity={0.5}
               strokeDasharray={dash}
             />
@@ -389,7 +396,6 @@ export function ChartWheel({ chart, isPremium, size = 320, onUnlock }: ChartWhee
                 x2={p2.x} y2={p2.y}
                 stroke={colors.dusk}
                 strokeWidth={1}
-                opacity={0.5}
               />
               <SvgText
                 x={labelPt.x}

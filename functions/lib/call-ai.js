@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.callAI = void 0;
+const models_1 = require("./models");
 const admin = require("firebase-admin");
 const https_1 = require("firebase-functions/v2/https");
 const params_1 = require("firebase-functions/params");
@@ -9,7 +10,7 @@ if (!admin.apps.length)
     admin.initializeApp();
 const anthropicKey = (0, params_1.defineSecret)('ANTHROPIC_API_KEY');
 // Allowed models for on-demand calls from the app (transit explanations only)
-const ALLOWED_MODELS = ['claude-haiku-4-5-20251001'];
+const ALLOWED_MODELS = [models_1.MODEL_FAST];
 const MAX_TOKENS = 800;
 /**
  * Secure proxy for on-demand Claude API calls from the app.

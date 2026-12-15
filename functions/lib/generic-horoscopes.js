@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.genericHoroscopes = void 0;
+const models_1 = require("./models");
 const functions = require("firebase-functions/v2");
 const admin = require("firebase-admin");
 const scheduler_1 = require("firebase-functions/v2/scheduler");
@@ -31,13 +32,15 @@ Respond with valid JSON only:
   "intention": "a poetic intention, max 15 words"
 }`;
     const msg = await client.messages.create({
-        model: 'claude-haiku-4-5-20251001',
+        model: models_1.MODEL_FAST,
         max_tokens: 500,
         temperature: 0.6,
         system: SYSTEM_PROMPT,
         messages: [{ role: 'user', content: prompt }],
     });
-    const text = msg.content[0].type === 'text' ? msg.content[0].text : '{}';
+    const raw = msg.content[0].type === 'text' ? msg.content[0].text : '{}';
+    // Strip markdown code fences Claude sometimes wraps around JSON
+    const text = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
     return JSON.parse(text);
 }
 /**

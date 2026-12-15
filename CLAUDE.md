@@ -1,21 +1,70 @@
 # SIDEREA — Claude Code Project Context
-## Last Updated: March 2026
+## Last Updated: March 24, 2026
 
 ---
 
 # WHAT IS SIDEREA?
 
-Siderea is an AI-powered therapeutic astrology app for Millennials (28-42). Personalized daily readings, transit tracking, and journaling with AI prompts — automated via Claude API and Swiss Ephemeris.
+Siderea is an AI-powered therapeutic astrology app for Millennials (28-42). Personalized daily readings split across life areas, transit tracking, journaling with AI prompts, mood/energy tracking, and streak-based gamification — automated via Claude API and Swiss Ephemeris.
 
-**Name origin:** Latin "of the stars", from Galileo's "Sidereus Nuncius" (1610) — the first telescope-based scientific publication.
+**Name origin:** Latin "of the stars", from Galileo's "Sidereus Nuncius" (1610).
 
 **Domains:** siderea.app (primary) + siderea.life (newsletter/outreach)
 
-**Positioning:** "CHANI depth with AI scalability." Warm, psychologically grounded, not fortune-telling. Closest design/tone reference: The Pattern (warm, editorial, earthy) + CHANI (therapeutic depth, inclusive). NOT Co-Star (too cold/edgy) or Nebula (dark patterns, generic).
+**Positioning:** "CHANI depth with AI scalability." Warm, psychologically grounded, not fortune-telling. The Pattern is the closest tone/design reference. CHANI is the depth benchmark. Co-Star is the shareability reference. Nebula is the anti-model (dark patterns).
 
 **Business model:** Subscription only, no ads, ever.
-- Free: Sun-sign horoscope + basic chart (Sun/Moon/Rising) + 1 journal prompt/day
+- Free: Sun-sign horoscope + basic chart (Sun/Moon/Rising) + 1 journal prompt/day + mood check-in
 - Premium: €4.99/month or €39.99/year (save 33%). 7-day free trial.
+
+---
+
+# CRITICAL DESIGN RULES
+
+These rules apply to EVERY piece of UI in the app. No exceptions.
+
+## 1. NEVER use standard system emojis
+No 🔒 no 😊 no 🔥 no ✨ no ⭐ — NEVER. Standard emojis break the premium feel and visual identity.
+
+Instead, ALWAYS use:
+- **Custom SVG icons** from our icon set (zodiac, planets, aspects, moon phases)
+- **Custom minimal line icons** for UI elements (lock, fire/flame, star, chevron, check, bell, heart, etc.)
+- **Typographic symbols** where appropriate (·, —, →, ✦, △, □, ☍)
+- All custom icons: 2px stroke, rounded caps, rendered in our color palette
+
+For specific replacements:
+- Lock icon: Custom padlock SVG in fog (#9B9389), not 🔒
+- Streak fire: Custom flame SVG in amber (#C4956A), not 🔥
+- Success check: Custom checkmark SVG in sage (#7C8B7E), not ✓ or ✅
+- Mood indicators: Custom minimal face illustrations in our palette, not emoji faces
+- Star/sparkle: Custom four-point star SVG (✦) in amber, not ⭐ or ✨
+- Navigation arrows: Custom chevron SVGs, not → emoji
+
+## 2. Every UI element must use Siderea's color palette
+No system blues, no default greys, no unthemed elements. Every color must come from our tokens:
+- night (#2D2A26), dusk (#4A4540), fog (#9B9389), mist (#D4CEC6), cloud (#F0EDE8), linen (#FAF8F5)
+- sage (#7C8B7E), amber (#C4956A), twilight (#8B7E9B), mars (#B05B5B)
+- Gradients: Dawn (twilight → amber), Aurora (sage → twilight), Night Sky (night → dusk → twilight)
+
+## 3. Typography hierarchy is strict
+- Display/Hero text: Cormorant Garamond Regular 36px
+- Headings: Cormorant Garamond Medium 24px
+- Reading text/Intentions: Cormorant Garamond Italic 20px
+- Body: Inter Regular 15px, line-height 1.65
+- Caption: Inter Medium 12px, letter-spacing 0.5px
+- Label/Section headers: Inter SemiBold 11px, letter-spacing 2px, uppercase
+- No other font sizes or weights. Stay within this system.
+
+## 4. Component consistency
+- Cards: 16px border radius, cloud background, subtle shadow (0 1px 4px rgba(0,0,0,0.06))
+- Locked cards: cloud background, 1.5px dashed mist border, 16px radius, custom lock SVG in fog, sage CTA pill
+- Pills: 100px border radius, white background, subtle shadow, Inter Medium 13px
+- Buttons (primary): sage background, white text, 100px radius, 12px 24px padding
+- Buttons (secondary): transparent, sage text, sage border
+- Spacing: 4px base. Use 8, 12, 16, 24, 32, 48 consistently. No arbitrary values.
+
+## 5. Visual quality bar
+Every screen should feel like it belongs in a premium wellness magazine. If a component looks like a wireframe, a placeholder, or a default system element, it's not done. Compare against The Pattern's warmth and CHANI's editorial quality.
 
 ---
 
@@ -24,8 +73,8 @@ Siderea is an AI-powered therapeutic astrology app for Millennials (28-42). Pers
 Chris Hagenkötter, solo founder based in Cologne, Germany.
 - Background: Brand Partnerships & Influencer Marketing (Dove x Bridgerton, LEGO x Pokémon)
 - Technical: React (advanced), Firebase, Claude API, Tailwind, Vite
-- Mindset: Lean MVP, automation-first, AI as force multiplier, revenue-focused
-- Language preference: German for communication, English for code/product
+- Mindset: Lean MVP, automation-first, revenue-focused
+- Language: German for communication, English for code/product
 
 ---
 
@@ -36,8 +85,10 @@ Frontend:     React Native (Expo, TypeScript, Expo Router)
 Styling:      NativeWind (Tailwind for React Native)
 State:        Zustand (local) + Firestore (persistent)
 Backend:      Firebase (Auth, Firestore, Cloud Functions, Cloud Messaging)
+              Project: side-test-2d4c4 (test), region: europe-west3 (Frankfurt)
+              Functions region: europe-west1
 AI:           Claude API (Sonnet for readings, Haiku for prompts)
-Astro Engine: Swiss Ephemeris (npm `swisseph`, self-hosted, NASA-grade accuracy)
+Astro Engine: Swiss Ephemeris (npm swisseph, server-side only)
 Payments:     RevenueCat (Apple/Google subscription abstraction)
 Analytics:    PostHog (retention, conversion tracking)
 Email:        Resend (transactional + newsletter)
@@ -48,93 +99,95 @@ Affiliate:    Custom promo-code system via RevenueCat attributes (V1)
 
 # ARCHITECTURE PRINCIPLES
 
-1. **Batch over Realtime:** Daily readings are pre-generated at night via Cloud Functions cron, NOT on-demand. Saves API costs, ensures instant load.
-2. **Offline-first:** Cache today's reading + chart data locally. App works without network for cached content.
-3. **Progressive disclosure:** Summary first, detail on tap. Don't overwhelm the user.
-4. **Freemium with soft paywall:** Free users see THAT premium content exists but get enough free value to build the habit. No paywall in onboarding. Premium content is visible but locked.
-5. **GDPR by design:** All user data under `/users/{userId}/`. Single `deleteUserData()` wipes everything. No tracking without consent. Claude API has zero data retention on API tier.
+1. **Batch over Realtime:** Daily readings pre-generated via Cloud Functions cron, NOT on-demand. Pull-to-refresh triggers on-demand as fallback.
+2. **Offline-first:** Cache today's reading + chart data locally.
+3. **Progressive disclosure:** Summary first, detail on tap.
+4. **Freemium with visible value gap:** Free users see THAT premium content exists (blurred/locked cards take up space). The value gap must be visible on EVERY screen, EVERY time the app opens.
+5. **GDPR by design:** All user data under /users/{userId}/. Single deleteUserData() wipes everything.
+6. **No standard emojis:** See Critical Design Rules above.
 
 ---
 
-# PROJECT STRUCTURE
+# CURRENT BUILD STATUS
+
+## What's Built & Functional
+
+**Infrastructure — 100%**
+- Firebase: Auth (email/password + anonymous), Firestore (Frankfurt), Cloud Functions (9 deployed)
+- Cloud Functions: dailyEphemeris, genericHoroscopes, userTransits, personalReadings, morningNotifications, calculateChart, generateReading, generateWeeklyReading, callAI, deleteUser
+- Firestore security rules deployed
+- Swiss Ephemeris on backend only
+
+**Onboarding — 100%**
+- 9 screens: Welcome → Value props → Birth data → Intent + ref code → Chart reveal → Notifications
+- Smart auth: auto-detects login vs register, guest mode, forgot password
+
+**Today Tab — ~85%**
+- Daily reading with 3 life-area sections (Relationships, Career, Inner World)
+- Free: overall energy visible, life areas as locked cards (blurred with custom lock icon + sage CTA)
+- Moon phase with illumination %
+- Active transit pills (need interactivity fix)
+- Journal prompt shortcut
+- Pull-to-refresh triggers generateReading
+- "Upcoming Transits" section (premium locked for free)
+- "Weekly Deep Dive" teaser (premium locked for free)
+- "Ask Siderea" coming soon teaser
+- Missing: Mood/energy check-in, streak counter, transit pill tap behavior
+
+**Chart Tab — ~85%**
+- Natal chart wheel (SVG, needs visual upgrade)
+- Planet cards with expandable interpretations
+- House labels (human-readable: "House 6 · Daily Life & Health")
+- Locked planet cards for free users with teasers
+- Paywall triggers wired
+- Missing: Chart wheel visual quality, "Understanding Your Chart" collapsible, "Your Big Three" section, Aspects section
+
+**Journal Tab — ~80%**
+- Write area with prompt display
+- Optimistic save with Firestore write
+- Monthly grouping, newest first
+- Free tier limit (1/day) with paywall teaser
+- Missing: Streak counter, mood/energy tracking, streak milestone celebrations
+
+**Settings Tab — 100%**
+- Upgrade card (free users), notification toggles, sign out, delete account (GDPR)
+
+**Payments — 50%**
+- RevenueCat SDK integrated, PaywallModal built, 4 touchpoints wired
+- Blocked: RC products not configured in App Store Connect yet
+
+**Weekly Deep Dive — Built, not tested**
+- Cloud Function (Sunday 22:00 UTC cron + callable)
+- Full screen with all sections
+- Teaser on Today tab
+
+---
+
+# WHAT'S BEING BUILT NOW
+
+1. Visual consistency (all locked cards to one standard, no emojis)
+2. Transit pills interactivity (tap → explanation modal or paywall)
+3. Chart wheel SVG redesign (proper zodiac symbols, house cusps, planet markers, aspect lines)
+4. "Understanding Your Chart" collapsible educational section
+5. Journal streak counter + milestone celebrations
+6. Daily mood/energy check-in (custom icons, not emoji)
+7. Mood & transit correlation charts (Premium V1.5 teaser now)
+
+---
+
+# FIRESTORE DATA MODEL
 
 ```
-siderea/
-├── app/                          # Expo Router screens
-│   ├── (tabs)/                   # Tab navigation (4 tabs)
-│   │   ├── today.tsx             # Daily reading, transits, journal prompt, intention
-│   │   ├── chart.tsx             # Natal chart display, planet details
-│   │   ├── journal.tsx           # Journal entries, prompts, history
-│   │   └── settings.tsx          # Account, notifications, subscription, delete account
-│   ├── onboarding/               # 9-screen onboarding flow
-│   │   ├── welcome.tsx           # Screen 1: "Your stars. Your story."
-│   │   ├── value-daily.tsx       # Screen 2: Daily guidance value prop
-│   │   ├── value-patterns.tsx    # Screen 3: Self-understanding value prop
-│   │   ├── birth-date.tsx        # Screen 4: Date picker
-│   │   ├── birth-time.tsx        # Screen 5: Time picker + "I don't know" toggle
-│   │   ├── birth-place.tsx       # Screen 6: Location search + map
-│   │   ├── intent.tsx            # Screen 7: "What brings you here?" multi-select + ref code
-│   │   ├── chart-reveal.tsx      # Screen 8: Animated chart + Sun/Moon/Rising summary
-│   │   └── notifications.tsx     # Screen 9: Morning/evening notification opt-in
-│   ├── _layout.tsx               # Root layout
-│   └── index.tsx                 # Entry (routes to onboarding or tabs)
-├── components/                   # Reusable UI components
-│   ├── ReadingCard.tsx           # Daily reading display (shareable card layout)
-│   ├── TransitPill.tsx           # Transit indicator with color-coded significance
-│   ├── ChartWheel.tsx            # Natal chart visualization
-│   ├── PlanetCard.tsx            # Planet-in-sign expandable card
-│   ├── JournalEntry.tsx          # Journal input + prompt display
-│   ├── PaywallModal.tsx          # Soft paywall overlay
-│   └── IconSet/                  # Custom SVG zodiac, planet, aspect, moon phase icons
-├── lib/                          # Business logic
-│   ├── astro/                    # Swiss Ephemeris wrapper
-│   │   ├── natal-chart.ts        # Calculate natal chart from birth data
-│   │   ├── transits.ts           # Calculate daily transits vs natal chart
-│   │   ├── moon-phase.ts         # Current moon phase calculation
-│   │   └── types.ts              # Astro-specific TypeScript types
-│   ├── ai/                       # Claude API integration
-│   │   ├── client.ts             # API client setup
-│   │   ├── prompts/              # Prompt templates
-│   │   │   ├── system-prompt.ts  # Core Siderea persona
-│   │   │   ├── daily-reading.ts  # Personalized daily reading
-│   │   │   ├── generic-horoscope.ts # Sun-sign horoscope (free tier)
-│   │   │   ├── journal-prompt.ts # Transit-based journal prompt
-│   │   │   ├── weekly-reading.ts # Weekly deep dive
-│   │   │   └── transit-explain.ts # On-tap transit explanation
-│   │   └── generate.ts           # Reading generation logic
-│   ├── firebase/                 # Firebase config, helpers
-│   │   ├── config.ts
-│   │   ├── auth.ts
-│   │   ├── firestore.ts
-│   │   └── messaging.ts
-│   ├── payments/                 # RevenueCat integration
-│   │   ├── revenuecat.ts
-│   │   └── paywall.ts
-│   └── store/                    # Zustand stores
-│       ├── user-store.ts
-│       ├── reading-store.ts
-│       └── journal-store.ts
-├── hooks/                        # Custom React hooks
-├── types/                        # TypeScript types
-├── constants/                    # Design tokens
-│   ├── colors.ts
-│   ├── typography.ts
-│   ├── spacing.ts
-│   └── config.ts
-├── assets/                       # Fonts, icons
-├── functions/                    # Firebase Cloud Functions
-│   ├── src/
-│   │   ├── daily-ephemeris.ts    # Cron 00:00: planetary positions
-│   │   ├── generic-horoscopes.ts # Cron 00:15: 12 sun-sign horoscopes
-│   │   ├── personal-readings.ts  # Cron 00:30: premium user readings
-│   │   ├── notifications.ts      # Cron 07:00/tz: morning push
-│   │   └── delete-user.ts        # GDPR: delete all user data
-│   └── package.json
-├── CLAUDE.md                     # This file
-├── app.json
-├── firestore.rules
-├── tailwind.config.js
-└── package.json
+users/{userId}                         → Profile, subscription, settings, streak data
+users/{userId}/chart/natal             → Natal chart (planets, houses, aspects)
+users/{userId}/readings/{date}         → Daily readings (with relationships/career/innerWorld fields)
+users/{userId}/readings/week_{date}    → Weekly deep dive readings
+users/{userId}/journal/{entryId}       → Journal entries
+users/{userId}/transits/{date}         → Daily personal transits
+users/{userId}/transits/upcoming       → 14-day transit forecast
+users/{userId}/checkins/{date}         → Daily mood/energy check-ins
+horoscopes/{date}_{sign}               → Generic sun-sign horoscopes (free, shared)
+ephemeris/{date}                       → Daily planetary positions (shared)
 ```
 
 ---
@@ -147,84 +200,75 @@ Variant C: Crescent Moon mark + Cormorant Garamond wordmark. Small amber star-do
 ## Colors
 ```typescript
 export const colors = {
-  // Core
-  night:     '#2D2A26',  // Primary text, headings, buttons
+  night:     '#2D2A26',  // Primary text, headings
   dusk:      '#4A4540',  // Body text
-  fog:       '#9B9389',  // Secondary text, captions
+  fog:       '#9B9389',  // Secondary text, captions, locked icons
   mist:      '#D4CEC6',  // Borders, dividers
   cloud:     '#F0EDE8',  // Cards, input backgrounds
   linen:     '#FAF8F5',  // App background
-
-  // Accents
-  sage:      '#7C8B7E',  // Growth, positive, CTA, harmonious aspects
-  amber:     '#C4956A',  // Warmth, attention, tense aspects, Sun icon
+  sage:      '#7C8B7E',  // Primary accent, CTAs, harmonious aspects
+  amber:     '#C4956A',  // Warmth, attention, tense aspects, Sun icon, streak flame
   twilight:  '#8B7E9B',  // Celestial, zodiac/planet icons
   mars:      '#B05B5B',  // Errors, destructive actions
-
-  // Dark Mode
-  deepNight: '#1A1816',  // Background
-  ember:     '#252220',  // Cards
-  moonlight: '#F5F2EE',  // Primary text
+  deepNight: '#1A1816',  // Dark mode background
+  ember:     '#252220',  // Dark mode cards
+  moonlight: '#F5F2EE',  // Dark mode primary text
 };
 ```
 
 ## Gradients
-- **Dawn** (onboarding, chart reveal): `#8B7E9B → #C4956A`
-- **Aurora** (premium badge): `#7C8B7E → #8B7E9B`
-- **Night Sky** (share cards): `#2D2A26 → #4A4540 → #8B7E9B`
-
-## Typography
-- **Display:** Cormorant Garamond, 400, 36px, lh 1.2
-- **Heading:** Cormorant Garamond, 500, 24px, lh 1.3
-- **Body:** Inter, 400, 15px, lh 1.65
-- **Caption:** Inter, 500, 12px, ls 0.5px
-- **Label:** Inter, 600, 11px, ls 2px, uppercase
-- **Intention:** Cormorant Garamond, Italic 400, 20px
-
-## Spacing
-Base: 4px. Scale: 4, 8, 12, 16, 24, 32, 48, 64.
-Radius: 12px cards, 100px pills/buttons, 20px modals.
+- Dawn (onboarding, premium highlight): twilight → amber
+- Aurora (premium badge): sage → twilight  
+- Night Sky (share cards): night → dusk → twilight
 
 ## Icons
-Custom line icons. 2px stroke at 48px, rounded caps.
-- Zodiac (12): Twilight. Planets (10): Twilight, Sun in Amber.
-- Aspects (5): Sage=harmonious, Amber=tense, Fog=neutral.
-- Moon phases (8): Twilight.
-- Sizes: 20/32/48/72px.
-
-## Principles
-1. Warm, not cold
-2. Celestial, not mystical
-3. Breathable, not busy
-
----
-
-# FIRESTORE DATA MODEL
-
-```
-users/{userId}                    → Profile, subscription, settings
-users/{userId}/chart/natal        → Natal chart (cached)
-users/{userId}/readings/{date}    → Personalized daily readings
-users/{userId}/journal/{entryId}  → Journal entries
-users/{userId}/transits/{date}    → Personal daily transits
-horoscopes/{date}_{sign}          → Generic horoscopes (free, shared)
-ephemeris/{date}                  → Planetary positions (shared)
-```
-
-Security: user-scoped (`auth.uid == userId`). Shared collections read-only for clients.
+Custom line icons. 2px stroke at 48px, rounded caps/joins. NEVER standard emojis.
+- Zodiac (12): twilight
+- Planets (10): twilight, Sun in amber
+- Aspects (5): sage (harmonious), amber (tense), fog (neutral)
+- Moon phases (8): twilight
+- UI icons (lock, flame, check, bell, chevron, star, etc.): fog or contextual color
+- Mood faces (5): custom minimal illustrations in our palette, NOT emoji
+- Sizes: 16px (inline), 20px (pill), 32px (list), 48px (card), 72px (hero)
 
 ---
 
 # CLAUDE API PROMPTS
 
-## System Prompt Core
-Warm, wise friend. Western astrology + Jungian psychology. Concrete, actionable. No fear-mongering. Explains astrology simply. Second person. English.
+## Daily Reading (Premium) — Output Format
+```json
+{
+  "headline": "Max 10 words",
+  "energy": "2-3 sentences overall tone",
+  "focus": "2-3 sentences main theme",
+  "relationships": "2-3 sentences, Venus/7th house based",
+  "career": "2-3 sentences, Saturn/10th house based",
+  "innerWorld": "2-3 sentences, Moon/12th house based",
+  "doThis": "1 sentence — Embrace",
+  "avoidThis": "1 sentence — Release",
+  "reflection": "Journal prompt question",
+  "intention": "Max 8 words, poetic"
+}
+```
 
-## Reading Output Format (JSON)
-headline, energy, focus, doThis ("Embrace"), avoidThis ("Release"), reflection, intention
+## Weekly Deep Dive (Premium) — Output Format
+```json
+{
+  "weekTitle": "3-5 word thematic title",
+  "dateRange": "March 24 – March 30, 2026",
+  "overview": "3-4 sentences",
+  "firstHalf": "3-4 sentences Mon-Wed",
+  "secondHalf": "3-4 sentences Thu-Sun",
+  "keyTransit": "2-3 sentences most important transit",
+  "challenge": "1-2 sentences",
+  "opportunity": "1-2 sentences",
+  "weeklyReflection": "Journal question for the week",
+  "weeklyIntention": "Max 10 words"
+}
+```
 
 ## Model Selection
-- Personalized readings: Sonnet (temp 0.7)
+- Personalized daily readings: Sonnet (temp 0.7, max_tokens 1100)
 - Generic horoscopes: Haiku (temp 0.6)
 - Journal prompts: Haiku (temp 0.8)
 - Weekly deep dive: Sonnet (temp 0.7)
@@ -234,53 +278,98 @@ headline, energy, focus, doThis ("Embrace"), avoidThis ("Release"), reflection, 
 
 ---
 
-# ONBOARDING (9 Screens, no paywall)
+# PREMIUM vs FREE — What's Visible Where
 
-1. Welcome → 2. Value: Daily clarity → 3. Value: Patterns → 4. Birth date →
-5. Birth time (+ unknown toggle) → 6. Birth place (+ map) →
-7. Intent multi-select + ref code → 8. Chart reveal animation → 9. Notifications
-
----
-
-# NAVIGATION (4 Tabs)
-
-TODAY (default) | CHART | JOURNAL | SETTINGS
-
----
-
-# NOTIFICATIONS
-
-- Morning 8:00: "Your daily reading is ready" + headline
-- Evening 20:00 (opt-in): "Evening reflection: [prompt]"
-- Transit alerts (event-based, premium)
-
----
-
-# PAYWALL
-
-Soft, no gates. 7-day trial. €4.99/mo, €39.99/yr. Annual prominent.
-Touchpoints: locked premium readings, full chart, unlimited journal, weekly deep dive, transit alerts.
+| Feature | Free (visible) | Premium |
+|---|---|---|
+| Daily Reading: Overall Energy | Full text (generic sun-sign) | Full text (personalized) |
+| Daily Reading: Relationships | Locked card (blurred, visible) | Full text |
+| Daily Reading: Career | Locked card (blurred, visible) | Full text |
+| Daily Reading: Inner World | Locked card (blurred, visible) | Full text |
+| Embrace / Release | Generic | Personalized |
+| Transit Pills | Names visible, not tappable | Tappable with AI explanation |
+| Upcoming Transits | "X transits approaching" locked | Full timeline with details |
+| Weekly Deep Dive | Title + 1 sentence teaser | Full 500-word reading |
+| Natal Chart | Sun, Moon, Rising (3 planets) | All 10 planets + houses + aspects |
+| Chart Interpretations | Big Three only | All planets with house context |
+| Journal | 1 prompt/day | Unlimited, transit-based |
+| Mood/Energy Check-In | Free (builds data) | Free (builds data) |
+| Mood & Transit Patterns | Locked teaser | Charts + AI insights (V1.5) |
+| Push Notifications | Morning reading | Morning + Evening + Transit Alerts |
+| Ask Siderea (Chat) | Coming Soon teaser | V1.5 |
 
 ---
 
-# AFFILIATE SYSTEM (V1)
+# PAYWALL DESIGN
 
-Ref code in onboarding → RevenueCat attribute `creator_ref`.
-Bounty: €3/monthly conversion, €12/annual conversion.
+Soft paywall, no gates, no dark patterns. But the value gap must be VISIBLE.
+
+**The locked card standard (applies everywhere):**
+- Background: cloud (#F0EDE8)
+- Border: 1.5px dashed, mist (#D4CEC6)
+- Border radius: 16px, padding: 24px
+- Lock icon: Custom padlock SVG, 16px, fog (#9B9389)
+- Description: Inter Regular 14px, dusk, centered
+- CTA: Sage pill button "Unlock Premium →"
+- Every locked card opens PaywallModal on tap
+
+---
+
+# GAMIFICATION
+
+## Journal Streaks
+- Custom flame icon (amber SVG, NOT emoji) + count in Journal tab header
+- Stored: streak.current, streak.longest, streak.lastEntryDate in user profile
+- Milestones at 3, 7, 14, 30 days with custom celebration UI (not emoji)
+
+## Daily Check-In
+- 5 mood states: custom minimal face illustrations (calm, happy, neutral, sad, frustrated)
+- Energy: 1-5 custom dot indicators that fill with amber on tap
+- Stored: users/{userId}/checkins/{date}
+- After selection: minimizes to single line showing choices
+
+## Mood & Transit Correlation (Premium V1.5)
+- Line chart: mood/energy over 30 days with transit dates overlaid
+- AI insight: "You tend to feel more energized during Mars transits to your Sun"
+
+---
+
+# AFFILIATE / CREATOR SYSTEM
+
+Ref code field in onboarding (Screen 7) + Settings.
+Code stored as RevenueCat attribute: creator_ref.
+Bounty: €3/monthly, €12/annual conversion.
 Ambassador (earned): €5/€18 bounty + €100/mo base + milestone bonuses.
 
 ---
 
-# CLOUD FUNCTIONS
+# CLOUD FUNCTIONS SCHEDULE
 
-1. 00:00 UTC: Ephemeris calculation
-2. 00:15 UTC: 12 generic horoscopes (Haiku)
-3. 00:30 UTC: Premium personalized readings (Sonnet, batched)
-4. 07:00/tz: Morning push notifications
+1. 00:00 UTC: dailyEphemeris — planetary positions
+2. 00:15 UTC: genericHoroscopes — 12 sun-sign horoscopes (Haiku)
+3. 00:20 UTC: userTransits — personal transits + 14-day forecast
+4. 00:30 UTC: personalReadings — premium user readings (Sonnet)
+5. 07:00/tz: morningNotifications — FCM push with reading teaser
+6. Sunday 22:00 UTC: generateWeeklyReading — weekly deep dive (Sonnet)
+7. On-demand: calculateChart, generateReading, callAI, deleteUser
 
 ---
 
-# COST AT 2,000 USERS: ~€45-70/mo infra vs ~€9,980/mo revenue
+# REMAINING WORK TO LAUNCH
+
+**Must-have:**
+- EAS build config (eas.json) — 1h
+- RevenueCat products in App Store Connect — 2h
+- projectId fix in messaging.ts — 5 min
+- PostHog events (screen views + purchase funnel) — 2h
+- App Store assets (icon, screenshots) — 4-6h
+- Privacy policy + terms live at siderea.app — 2h
+- TestFlight internal build — 1h
+
+**Nice-to-have:**
+- Share cards for readings — 3h
+- Transit alert push notifications — 4h
+- Ask Siderea AI chat (V1.5) — 6h
 
 ---
 
@@ -288,47 +377,18 @@ Ambassador (earned): €5/€18 bounty + €100/mo base + milestone bonuses.
 
 - TypeScript strict, no `any`
 - Functional components + hooks only
-- All Firebase through `lib/firebase/`
-- All Claude API through `lib/ai/`
-- All astro through `lib/astro/`
+- All Firebase through lib/firebase/
+- All Claude API through lib/ai/
+- All astro through lib/astro/
 - Expo Router file-based routing
 - NativeWind for styling
 - Error boundaries on every screen
-- English UI text in constants (future i18n ready)
+- English UI text in constants
+- NEVER use standard emojis in any UI component
+- ALWAYS use custom SVG icons from our icon set or create new ones in our style
+- Every color must come from our palette — no system defaults
+- Every new component must match the Warm Celestial design system before it's considered done
 
 ---
 
-# ENVIRONMENT VARIABLES (.env, not committed)
-
-```
-FIREBASE_API_KEY=
-FIREBASE_AUTH_DOMAIN=
-FIREBASE_PROJECT_ID=
-FIREBASE_STORAGE_BUCKET=
-FIREBASE_MESSAGING_SENDER_ID=
-FIREBASE_APP_ID=
-ANTHROPIC_API_KEY=
-REVENUECAT_APPLE_KEY=
-REVENUECAT_GOOGLE_KEY=
-POSTHOG_API_KEY=
-```
-
----
-
-# CURRENT PHASE: SPRINT 1
-
-1. Project setup + folder structure + dependencies
-2. Onboarding flow (9 screens)
-3. Swiss Ephemeris natal chart calculation
-4. Daily reading screen + Claude API
-5. Basic chart display (Sun, Moon, Rising)
-6. Transit calculation + display
-
----
-
-# COMPETITIVE CONTEXT
-
-- **CHANI** ($600k/mo): Depth benchmark. We match quality via AI.
-- **Co-Star** (30M users): Shareability benchmark. We steal format, add depth.
-- **The Pattern**: Tone benchmark. We add transparent astro education.
-- **Nebula** ($700k/mo): Anti-benchmark. Everything we avoid.
+*This file is read by Claude Code on every session start. Keep it updated.*

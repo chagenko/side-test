@@ -15,7 +15,7 @@ import { useJournalStore } from '../lib/store/journal-store';
 import { functions } from '../lib/firebase/config';
 import type { DailyReading, GenericHoroscope, ZodiacSign } from '../types';
 
-function todayString(): string {
+export function todayString(): string {
   return new Date().toISOString().split('T')[0];
 }
 

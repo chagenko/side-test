@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.generateWeeklyReadingCallable = exports.generateWeeklyReadings = exports.generateReading = exports.calculateChart = exports.callAI = exports.deleteUser = exports.transitAlertNotifications = exports.morningNotifications = exports.personalReadings = exports.userTransits = exports.genericHoroscopes = exports.dailyEphemeris = void 0;
+exports.generateWeeklyReadingCallable = exports.generateWeeklyReadings = exports.generateReading = exports.calculateChart = exports.devSetPremium = exports.revenuecatWebhook = exports.explainTransit = exports.deleteUser = exports.transitAlertNotifications = exports.morningNotifications = exports.personalReadings = exports.userTransits = exports.genericHoroscopes = exports.dailyEphemeris = void 0;
+require("./global-options"); // must stay first
 var daily_ephemeris_1 = require("./daily-ephemeris");
 Object.defineProperty(exports, "dailyEphemeris", { enumerable: true, get: function () { return daily_ephemeris_1.dailyEphemeris; } });
 var generic_horoscopes_1 = require("./generic-horoscopes");
@@ -14,8 +15,13 @@ Object.defineProperty(exports, "morningNotifications", { enumerable: true, get: 
 Object.defineProperty(exports, "transitAlertNotifications", { enumerable: true, get: function () { return notifications_1.transitAlertNotifications; } });
 var delete_user_1 = require("./delete-user");
 Object.defineProperty(exports, "deleteUser", { enumerable: true, get: function () { return delete_user_1.deleteUser; } });
-var call_ai_1 = require("./call-ai");
-Object.defineProperty(exports, "callAI", { enumerable: true, get: function () { return call_ai_1.callAI; } });
+var explain_transit_1 = require("./explain-transit");
+Object.defineProperty(exports, "explainTransit", { enumerable: true, get: function () { return explain_transit_1.explainTransit; } });
+var revenuecat_webhook_1 = require("./revenuecat-webhook");
+Object.defineProperty(exports, "revenuecatWebhook", { enumerable: true, get: function () { return revenuecat_webhook_1.revenuecatWebhook; } });
+var dev_premium_1 = require("./dev-premium");
+Object.defineProperty(exports, "devSetPremium", { enumerable: true, get: function () { return dev_premium_1.devSetPremium; } });
+// callAI (open prompt proxy) removed on purpose — see explain-transit.ts
 var calculate_chart_1 = require("./calculate-chart");
 Object.defineProperty(exports, "calculateChart", { enumerable: true, get: function () { return calculate_chart_1.calculateChart; } });
 var generate_reading_1 = require("./generate-reading");

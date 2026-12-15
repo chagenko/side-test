@@ -3,6 +3,38 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    // Small helpers to keep documents bounded (storage abuse) and well-typed
+    function strMax(data, field, n) {
+      return data.get(field, null) == null || (data[field] is string && data[field].size() <= n);
+    }
+    function validProfile(d) {
+      return d.size() <= 60
+        && strMax(d, 'email', 254) && strMax(d, 'displayName', 80)
+        && strMax(d, 'birthCity', 120) && strMax(d, 'birthCountry', 80)
+        && strMax(d, 'birthTimezone', 64) && strMax(d, 'referralCode', 40)
+        && strMax(d, 'pushToken', 300) && strMax(d, 'birthDate', 10) && strMax(d, 'birthTime', 5)
+        && (d.get('sunSign', null) == null || (d.sunSign is string && d.sunSign.lower() in ['aries','taurus','gemini','cancer','leo','virgo','libra','scorpio','sagittarius','capricorn','aquarius','pisces']))
+        && (d.get('intents', null) == null || (d.intents is list && d.intents.size() <= 6));
+    }
+    function validJournal(d) {
+      return d.size() <= 12 && d.content is string && d.content.size() <= 10000
+        && strMax(d, 'prompt', 1000) && strMax(d, 'transitContext', 500);
+    }
+    function validCheckin(d) {
+      return d.size() <= 12
+        && (!('mood' in d) || d.mood in ['calm','happy','neutral','sad','frustrated'])
+        && (!('energy' in d) || (d.energy is int && d.energy >= 1 && d.energy <= 5));
+    }
+
+    function premiumFields() {
+      return ['isPremium', 'premiumExpiresAt', 'premiumSource', 'premiumLastEvent',
+              'premiumProductId', 'premiumEnvironment', 'premiumUpdatedAt'];
+    }
+
     // ─── Shared, read-only collections ──────────────────────────────────────
 
     // Generic horoscopes: readable by all authenticated users
@@ -20,9 +52,15 @@ service cloud.firestore {
     // ─── User-scoped data ────────────────────────────────────────────────────
 
     match /users/{userId} {
-      // Users can only read/write their own profile
-      allow read, update: if request.auth != null && request.auth.uid == userId;
-      allow create: if request.auth != null && request.auth.uid == userId;
+      // Users can only read/write their own profile.
+      // Premium fields are server-owned (RevenueCat webhook / devSetPremium) — clients can never set them.
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && !request.resource.data.keys().hasAny(premiumFields())
+        && validProfile(request.resource.data);
+      allow update: if isOwner(userId)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(premiumFields())
+        && validProfile(request.resource.data);
       allow delete: if false; // Handled by Cloud Function
 
       // Natal chart
@@ -45,12 +83,20 @@ service cloud.firestore {
 
       // Journal entries: full CRUD by the owner
       match /journal/{entryId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && validJournal(request.resource.data);
       }
 
       // Daily check-ins (mood + energy): full CRUD by the owner
       match /checkins/{date} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && validCheckin(request.resource.data);
+      }
+
+      // Cached transit explanations (written by explainTransit)
+      match /transitExplanations/{key} {
+        allow read: if isOwner(userId);
+        allow write: if false;
       }
 
       // Deletion request (triggers Cloud Function)

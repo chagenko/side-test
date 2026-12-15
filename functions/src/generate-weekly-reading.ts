@@ -1,3 +1,5 @@
+import { MODEL_READING } from './models';
+import { consumeQuota } from './ai-guard';
 import * as functions from 'firebase-functions/v2';
 import * as admin from 'firebase-admin';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
@@ -118,14 +120,15 @@ async function generateWeeklyReadingForUser(
   const prompt = buildWeeklyPrompt(weekKey, dateRange, positions, ascendant, transits);
 
   const msg = await client.messages.create({
-    model:       'claude-sonnet-4-5-20251001',
+    model:       MODEL_READING,
     max_tokens:  900,
     temperature: 0.7,
     system:      SYSTEM_PROMPT,
     messages:    [{ role: 'user', content: prompt }],
   });
 
-  const text = msg.content[0].type === 'text' ? msg.content[0].text : '{}';
+  const raw = msg.content[0].type === 'text' ? msg.content[0].text : '{}';
+  const text = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
   const content = JSON.parse(text) as Record<string, string>;
 
   await db.doc(`users/${userId}/readings/${weekKey}`).set({
@@ -237,6 +240,7 @@ export const generateWeeklyReadingCallable = onCall(
     }
 
     const client = new Anthropic({ apiKey: anthropicKey.value() });
+    await consumeQuota(request, 'weekly');
     await generateWeeklyReadingForUser(userId, weekKey, dateRange, client);
 
     const freshSnap = await db.doc(`users/${userId}/readings/${weekKey}`).get();

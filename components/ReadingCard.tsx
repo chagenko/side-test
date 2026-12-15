@@ -23,6 +23,22 @@ const SECTION_HEADER_STYLE_PREMIUM = {
   color: colors.twilight,
 };
 
+// Astrological context caption — fog, Inter 11px, shown below section text
+function AstroContext({ text }: { text?: string }) {
+  if (!text) return null;
+  return (
+    <Text style={{
+      fontFamily: 'Inter-Medium',
+      fontSize: 11,
+      color: colors.fog,
+      letterSpacing: 0.3,
+      marginTop: 6,
+    }}>
+      Based on: {text}
+    </Text>
+  );
+}
+
 // Placeholder text used for blurred locked cards
 const LOCKED_PLACEHOLDERS: { label: string; teaser: string; blurText: string }[] = [
   {
@@ -150,6 +166,7 @@ export function ReadingCard({ reading, isPremium, onUnlockPremium }: Props) {
         <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, lineHeight: 25 }}>
           {reading.energy}
         </Text>
+        <AstroContext text={reading.energyContext} />
       </View>
 
       {/* Focus */}
@@ -171,6 +188,7 @@ export function ReadingCard({ reading, isPremium, onUnlockPremium }: Props) {
               <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, lineHeight: 25 }}>
                 {reading.relationships}
               </Text>
+              <AstroContext text={reading.relationshipsContext} />
             </View>
           )}
 
@@ -180,6 +198,7 @@ export function ReadingCard({ reading, isPremium, onUnlockPremium }: Props) {
               <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, lineHeight: 25 }}>
                 {reading.career}
               </Text>
+              <AstroContext text={reading.careerContext} />
             </View>
           )}
 
@@ -189,6 +208,7 @@ export function ReadingCard({ reading, isPremium, onUnlockPremium }: Props) {
               <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, lineHeight: 25 }}>
                 {reading.innerWorld}
               </Text>
+              <AstroContext text={reading.innerWorldContext} />
             </View>
           )}
         </>

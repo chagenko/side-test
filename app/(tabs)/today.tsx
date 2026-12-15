@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useReading } from '../../hooks/useReading';
+import { useReading, todayString } from '../../hooks/useReading';
 import { useUserStore } from '../../lib/store/user-store';
 import { setUserProfile } from '../../lib/firebase/firestore';
 import { ReadingCard } from '../../components/ReadingCard';
@@ -30,8 +30,15 @@ const APP_OPEN_COUNT_KEY = 'siderea_app_open_count';
 
 const MOCK_READING: ReadingContent = {
   headline: 'Softening into what you really need',
-  energy: 'The moon in Pisces blends with Neptune today, dissolving the boundaries between what you think you want and what your soul actually craves. There\'s a dreamy, introspective current running through everything — lean into it rather than fighting for clarity that isn\'t ready to arrive.',
+  energy: 'There is a quiet, dissolving quality to today — the kind that makes it hard to hold onto firm plans or sharp opinions. Something in you is searching for depth rather than answers. Let that be okay.',
+  energyContext: 'Moon ☌ Neptune · House 12 · Depths',
   focus: 'Turn your attention inward. This is a day for feeling your way through decisions rather than thinking through them. Trust your body\'s wisdom over your mind\'s analysis.',
+  relationships: 'Someone in your life is reaching toward you in a way that is easy to miss if you are moving too fast. There is tenderness available right now — let yourself receive it without immediately giving something back.',
+  relationshipsContext: 'Venus △ Jupiter · House 7 · Partnerships',
+  career: 'The work that matters most today is the quiet kind — preparation, reflection, small steps that do not look impressive but are building something real. Resist the urge to perform productivity.',
+  careerContext: 'Saturn □ Sun · House 10 · Purpose',
+  innerWorld: 'Something old is loosening its grip. You may not be able to name what is shifting, but pay attention to the images that arrive in unguarded moments — they are carrying information.',
+  innerWorldContext: 'Moon ☌ Neptune · House 12 · Depths',
   doThis: 'Embrace slow mornings, creative wandering, and conversations that go somewhere unexpected.',
   avoidThis: 'Release the pressure to be productive or decisive. Not every day is for doing.',
   reflection: 'What am I carrying that no longer belongs to me?',
@@ -72,6 +79,19 @@ export default function TodayScreen() {
   const [showNudgeSheet, setShowNudgeSheet] = useState(false);
   const [showTransitPaywall, setShowTransitPaywall] = useState(false);
   const nudgeChecked = useRef(false);
+  const currentDateRef = useRef(todayString());
+
+  // Midnight refresh: poll every 60s, auto-refresh when date changes
+  useEffect(() => {
+    const id = setInterval(() => {
+      const now = todayString();
+      if (now !== currentDateRef.current) {
+        currentDateRef.current = now;
+        refresh();
+      }
+    }, 60_000);
+    return () => clearInterval(id);
+  }, [refresh]);
 
   const liveReading = user?.isPremium ? dailyReading : genericHoroscope;
   const reading: ReadingContent = liveReading ?? MOCK_READING;
@@ -437,8 +457,8 @@ export default function TodayScreen() {
                 <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: colors.dusk, textAlign: 'center', lineHeight: 22 }}>
                   Your full weekly reading is waiting
                 </Text>
-                <View style={{ backgroundColor: colors.sage, borderRadius: 100, paddingVertical: 8, paddingHorizontal: 20, marginTop: 4 }}>
-                  <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 13, color: 'white' }}>
+                <View style={{ backgroundColor: colors.sage, borderRadius: 100, paddingVertical: 12, paddingHorizontal: 24, marginTop: 4 }}>
+                  <Text style={{ fontFamily: 'Inter-Medium', fontSize: 14, color: 'white' }}>
                     Unlock Premium →
                   </Text>
                 </View>

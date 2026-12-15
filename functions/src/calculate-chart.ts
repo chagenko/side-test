@@ -1,5 +1,6 @@
 import * as admin from 'firebase-admin';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { consumeQuota } from './ai-guard';
 
 if (!admin.apps.length) admin.initializeApp();
 
@@ -103,6 +104,20 @@ export const calculateChart = onCall(
     if (!birthDate || birthLat == null || birthLon == null) {
       throw new HttpsError('invalid-argument', 'birthDate, birthLat, birthLon are required');
     }
+    // Strict input validation (values are written into the user's chart and later into AI prompts)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(birthDate))
+        || (birthTime != null && !/^\d{2}:\d{2}$/.test(String(birthTime)))
+        || typeof birthLat !== 'number' || typeof birthLon !== 'number'
+        || !Number.isFinite(birthLat) || !Number.isFinite(birthLon)
+        || Math.abs(birthLat) > 90 || Math.abs(birthLon) > 180
+        || (birthTimezone != null && !/^[A-Za-z_]+(\/[A-Za-z0-9_+\-]+){0,2}$/.test(String(birthTimezone)))) {
+      throw new HttpsError('invalid-argument', 'Invalid birth data');
+    }
+    const year0 = Number(String(birthDate).slice(0, 4));
+    if (year0 < 1900 || year0 > new Date().getUTCFullYear()) {
+      throw new HttpsError('invalid-argument', 'Birth year out of range');
+    }
+    await consumeQuota(request, 'chart', false);
 
     const [year, month, day] = birthDate.split('-').map(Number);
     const utcHour = localToUtcHour(birthDate, birthTime ?? '12:00', birthTimezone);

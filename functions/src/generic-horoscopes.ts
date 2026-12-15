@@ -1,3 +1,4 @@
+import { MODEL_FAST } from './models';
 import * as functions from 'firebase-functions/v2';
 import * as admin from 'firebase-admin';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
@@ -33,14 +34,16 @@ Respond with valid JSON only:
 }`;
 
   const msg = await client.messages.create({
-    model: 'claude-haiku-4-5-20251001',
+    model: MODEL_FAST,
     max_tokens: 500,
     temperature: 0.6,
     system: SYSTEM_PROMPT,
     messages: [{ role: 'user', content: prompt }],
   });
 
-  const text = msg.content[0].type === 'text' ? msg.content[0].text : '{}';
+  const raw = msg.content[0].type === 'text' ? msg.content[0].text : '{}';
+  // Strip markdown code fences Claude sometimes wraps around JSON
+  const text = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
   return JSON.parse(text);
 }
 

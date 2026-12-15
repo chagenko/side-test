@@ -54,13 +54,21 @@ export async function setUserProfile(
 
 export async function getNatalChart(userId: string): Promise<NatalChart | null> {
   try {
+    console.log('[getNatalChart] fetching for user:', userId);
     const snap = await getDoc(doc(db, 'users', userId, 'chart', 'natal'));
+    console.log('[getNatalChart] document exists:', snap.exists());
     if (!snap.exists()) return null;
     const data = snap.data();
+    console.log('[getNatalChart] data fields:', data ? Object.keys(data) : 'null');
+    console.log('[getNatalChart] positions type:', typeof data?.positions, Array.isArray(data?.positions) ? `array(${data.positions.length})` : 'not an array');
     // Guard: positions must be an array (old Record format from previous CF version returns {})
-    if (!data || !Array.isArray(data.positions)) return null;
+    if (!data || !Array.isArray(data.positions)) {
+      console.warn('[getNatalChart] positions field invalid — returning null');
+      return null;
+    }
     return data as NatalChart;
-  } catch {
+  } catch (err) {
+    console.error('[getNatalChart] error:', err);
     return null;
   }
 }

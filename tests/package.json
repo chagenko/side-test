@@ -1,0 +1,16 @@
+{
+  "name": "siderea-tests",
+  "private": true,
+  "type": "module",
+  "description": "Rules, backend and E2E tests for Siderea. Run from this folder.",
+  "scripts": {
+    "rules": "cd .. && npx firebase emulators:exec --only firestore --project demo-siderea \"node --test tests/rules.test.mjs\"",
+    "e2e": "node --test e2e.live.test.mjs",
+    "functions": "cd .. && npx firebase emulators:exec --only firestore --project demo-siderea \"node --test tests/functions.test.mjs\"",
+    "test": "cd .. && npx firebase emulators:exec --only firestore --project demo-siderea \"node --test --test-concurrency=1 tests/rules.test.mjs tests/functions.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "firebase": "^11.10.0"
+  }
+}

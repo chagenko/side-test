@@ -1,6 +1,8 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.generateWeeklyReadingCallable = exports.generateWeeklyReadings = void 0;
+const models_1 = require("./models");
+const ai_guard_1 = require("./ai-guard");
 const functions = require("firebase-functions/v2");
 const admin = require("firebase-admin");
 const scheduler_1 = require("firebase-functions/v2/scheduler");
@@ -80,13 +82,14 @@ async function generateWeeklyReadingForUser(userId, weekKey, dateRange, client) 
         : [];
     const prompt = buildWeeklyPrompt(weekKey, dateRange, positions, ascendant, transits);
     const msg = await client.messages.create({
-        model: 'claude-sonnet-4-5-20251001',
+        model: models_1.MODEL_READING,
         max_tokens: 900,
         temperature: 0.7,
         system: SYSTEM_PROMPT,
         messages: [{ role: 'user', content: prompt }],
     });
-    const text = msg.content[0].type === 'text' ? msg.content[0].text : '{}';
+    const raw = msg.content[0].type === 'text' ? msg.content[0].text : '{}';
+    const text = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
     const content = JSON.parse(text);
     await db.doc(`users/${userId}/readings/${weekKey}`).set({
         ...content,
@@ -175,6 +178,7 @@ exports.generateWeeklyReadingCallable = (0, https_1.onCall)({
         return { reading: cachedSnap.data(), source: 'cache' };
     }
     const client = new sdk_1.default({ apiKey: anthropicKey.value() });
+    await (0, ai_guard_1.consumeQuota)(request, 'weekly');
     await generateWeeklyReadingForUser(userId, weekKey, dateRange, client);
     const freshSnap = await db.doc(`users/${userId}/readings/${weekKey}`).get();
     return { reading: freshSnap.data(), source: 'generated' };

@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
-import { Stack } from 'expo-router';
+import { Stack, type ErrorBoundaryProps } from 'expo-router';
+import { View, Text, Pressable } from 'react-native';
+import { colors } from '../constants/colors';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Font from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
@@ -37,5 +39,29 @@ export default function RootLayout() {
         <Stack.Screen name="sign-in" />
       </Stack>
     </>
+  );
+}
+
+/**
+ * App-wide error boundary (Expo Router picks up this export for every child route).
+ * Keeps the Warm Celestial look instead of a red screen / white page.
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  if (__DEV__) console.error(error);
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.linen, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 16 }}>
+      <Text style={{ fontFamily: 'CormorantGaramond-Regular', fontSize: 32, color: colors.night, textAlign: 'center' }}>
+        Something drifted off course.
+      </Text>
+      <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, textAlign: 'center', lineHeight: 24 }}>
+        This screen ran into a problem. Your chart and journal are safe.
+      </Text>
+      <Pressable
+        onPress={retry}
+        style={({ pressed }) => ({ backgroundColor: colors.sage, borderRadius: 100, paddingVertical: 14, paddingHorizontal: 28, opacity: pressed ? 0.85 : 1 })}
+      >
+        <Text style={{ fontFamily: 'Inter-Medium', fontSize: 15, color: 'white' }}>Try again</Text>
+      </Pressable>
+    </View>
   );
 }
