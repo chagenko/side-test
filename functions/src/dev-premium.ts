@@ -10,8 +10,12 @@ if (!admin.apps.length) admin.initializeApp();
  */
 const allowTestPremium = defineBoolean('ALLOW_TEST_PREMIUM', { default: false });
 
-export function mayTogglePremium(token: { email?: string; email_verified?: boolean } | undefined, sandbox: boolean): boolean {
+/** Production project id: the sandbox persona path is never open here, whatever the env file says. */
+export const PRODUCTION_PROJECT = 'side-test-2d4c4';
+
+export function mayTogglePremium(token: { email?: string; email_verified?: boolean } | undefined, sandbox: boolean, projectId = process.env.GCLOUD_PROJECT ?? ''): boolean {
   if (!token?.email) return false;
+  if (projectId === PRODUCTION_PROJECT) sandbox = false;
   if (token.email_verified === true && token.email.endsWith('@siderea.app')) return true;   // internal testers, any env
   return sandbox && token.email.endsWith('@test.siderea.app');                            // sandbox personas / AI testers
 }

@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.generateReading = void 0;
 const models_1 = require("./models");
+const premium_1 = require("./premium");
 const ai_guard_1 = require("./ai-guard");
 const SIGNS = ['aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo', 'libra', 'scorpio', 'sagittarius', 'capricorn', 'aquarius', 'pisces'];
 const functions = require("firebase-functions/v2");
@@ -114,7 +115,7 @@ exports.generateReading = (0, https_1.onCall)({
         throw new https_1.HttpsError('not-found', 'User profile not found');
     }
     const userProfile = userSnap.data();
-    const isPremium = userProfile.isPremium === true;
+    const isPremium = (0, premium_1.hasPremiumAccess)(userProfile);
     if (isPremium) {
         // ── Personal reading ──────────────────────────────────────────────────
         // Return cached if exists

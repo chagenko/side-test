@@ -7,6 +7,7 @@ import { saveCheckIn, getCheckIn } from '../lib/firebase/firestore';
 import { useUserStore } from '../lib/store/user-store';
 import { localDay } from '../lib/date';
 import { track } from '../lib/analytics';
+import { recordActivity } from '../lib/guest-nudge';
 import type { MoodType, DailyCheckIn, CheckInTag } from '../types';
 
 const MOODS: { type: MoodType; label: string }[] = [
@@ -96,6 +97,7 @@ export function MoodCheckIn({ userId }: Props) {
       if (!isEdit) setEditing(false);
       setSavedOnce(true);
       track('checkin_saved', { edited: isEdit, tags: checkIn.tags?.length ?? 0, hasNote: !!checkIn.note });
+      if (!isEdit) recordActivity('checkin');
     } catch {
       setSaveFailed(true);
     }

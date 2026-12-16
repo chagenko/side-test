@@ -61,7 +61,7 @@ export default function PrivacyScreen() {
       <ScrollView contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 24, gap: 14 }}>
         <View style={{ paddingTop: 16, marginBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           {!isUpdate ? <BackButton /> : <View />}
-          {!isUpdate && <OnboardingProgress current={3} total={7} />}
+          {!isUpdate && <OnboardingProgress current={3} total={6} />}
         </View>
         <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 11, color: colors.fog, letterSpacing: 2, textTransform: 'uppercase' }}>
           {isUpdate ? 'Privacy update' : 'Your data, your choice'}

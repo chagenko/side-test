@@ -1,7 +1,10 @@
 import { useEffect } from 'react';
+import { useResolvedScheme, useThemeStore } from '../lib/theme';
+import { useScreenTracking } from '../lib/analytics';
+import { usePushResponses } from '../lib/push';
 import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import { View, Text, Pressable } from 'react-native';
-import { colors } from '../constants/colors';
+import { colors, applyColorScheme } from '../constants/colors';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Font from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
@@ -13,6 +16,11 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   useAuth(); // single, app-wide auth + live profile subscription
+  useScreenTracking();
+  usePushResponses();
+  const scheme = useResolvedScheme();
+  applyColorScheme(scheme); // before children render: inline styles read the live palette
+  useEffect(() => { useThemeStore.getState().load(); }, []);
   const [fontsLoaded, fontError] = Font.useFonts({
     'CormorantGaramond-Regular': require('@expo-google-fonts/cormorant-garamond/400Regular/CormorantGaramond_400Regular.ttf'),
     'CormorantGaramond-Italic':  require('@expo-google-fonts/cormorant-garamond/400Regular_Italic/CormorantGaramond_400Regular_Italic.ttf'),
@@ -32,21 +40,22 @@ export default function RootLayout() {
     return null;
   }
 
+  // key={scheme}: remount so every screen re-reads the palette (inline styles, no StyleSheet cache)
   return (
-    <>
-      <StatusBar style="dark" />
+    <View key={scheme} style={{ flex: 1, backgroundColor: colors.linen }}>
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       {isSandbox && (
         <View style={{ backgroundColor: colors.twilight, paddingTop: 44, paddingBottom: 4, alignItems: 'center' }} accessibilityRole="text">
           <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 11, color: 'white', letterSpacing: 1.5 }}>SANDBOX · TEST DATA · NO REAL PAYMENTS</Text>
         </View>
       )}
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.linen } }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="onboarding" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="sign-in" />
       </Stack>
-    </>
+    </View>
   );
 }
 

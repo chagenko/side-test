@@ -10,9 +10,12 @@ import { useUserStore } from '../../lib/store/user-store';
 import { colors } from '../../constants/colors';
 import { OnboardingProgress } from '../../components/OnboardingProgress';
 import { BackButton } from '../../components/BackButton';
+import { BirthPlaceMap } from '../../components/BirthPlaceMap';
+import { httpsCallable } from 'firebase/functions';
+import { functions } from '../../lib/firebase/config';
 
 interface PlaceResult {
-  id: number;
+  id: string | number;
   displayName: string;    // Short: "Cologne, Germany"
   city: string;
   country: string;
@@ -24,48 +27,17 @@ interface SelectedPlace extends PlaceResult {
   timezone: string;
 }
 
-async function searchPlaces(query: string): Promise<PlaceResult[]> {
-  if (query.trim().length < 2) return [];
-  const url =
-    `https://nominatim.openstreetmap.org/search` +
-    `?q=${encodeURIComponent(query)}&format=json&limit=6&addressdetails=1`;
+/**
+ * Search runs through our Cloud Function (cache + limits + provider choice). The public
+ * Nominatim server must never be called from the app: max 1 request/s for the whole app
+ * and no client-side autocomplete (OSMF usage policy).
+ */
+const searchPlacesFn = httpsCallable<{ q: string }, { places: (PlaceResult & { timezone: string | null })[] }>(functions, 'searchPlaces');
 
-  const res = await fetch(url, {
-    headers: { 'User-Agent': 'Siderea/1.0 (app.siderea)' },
-  });
-  const data = await res.json() as Array<{
-    place_id: number;
-    display_name: string;
-    lat: string;
-    lon: string;
-    address: {
-      city?: string;
-      town?: string;
-      village?: string;
-      municipality?: string;
-      county?: string;
-      country?: string;
-    };
-  }>;
-
-  return data.map(r => {
-    const city =
-      r.address.city ??
-      r.address.town ??
-      r.address.village ??
-      r.address.municipality ??
-      r.address.county ??
-      query;
-    const country = r.address.country ?? '';
-    return {
-      id: r.place_id,
-      displayName: `${city}${country ? `, ${country}` : ''}`,
-      city,
-      country,
-      lat: parseFloat(r.lat),
-      lon: parseFloat(r.lon),
-    };
-  });
+async function searchPlaces(query: string): Promise<(PlaceResult & { timezone?: string | null })[]> {
+  if (query.trim().length < 3) return [];
+  const { data } = await searchPlacesFn({ q: query.trim() });
+  return data.places;
 }
 
 async function resolveTimezone(lat: number, lon: number): Promise<string> {
@@ -84,7 +56,8 @@ export default function BirthPlaceScreen() {
   const router = useRouter();
   const { updateUser } = useUserStore();
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<PlaceResult[]>([]);
+  const [results, setResults] = useState<(PlaceResult & { timezone?: string | null })[]>([]);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
@@ -96,7 +69,7 @@ export default function BirthPlaceScreen() {
     if (selected) return; // Don't search after selection
     if (debounceRef.current) clearTimeout(debounceRef.current);
 
-    if (query.trim().length < 2) {
+    if (query.trim().length < 3) {
       setResults([]);
       return;
     }
@@ -106,18 +79,21 @@ export default function BirthPlaceScreen() {
       try {
         const places = await searchPlaces(query);
         setResults(places);
-      } catch {
+        setSearchError(places.length === 0 ? 'No places found. Try the city name in English or add the country.' : null);
+      } catch (e: unknown) {
         setResults([]);
+        const code = (e as { code?: string }).code;
+        setSearchError(code === 'functions/resource-exhausted' ? 'Search is busy. Please try again in a moment.' : 'Search is not available right now. Check your connection.');
       } finally {
         setIsSearching(false);
       }
-    }, 400);
+    }, 600);
   }, [query, selected]);
 
-  async function handleSelect(place: PlaceResult) {
+  async function handleSelect(place: PlaceResult & { timezone?: string | null }) {
     setResults([]);
     setQuery(place.displayName);
-    const timezone = await resolveTimezone(place.lat, place.lon);
+    const timezone = place.timezone ?? await resolveTimezone(place.lat, place.lon);
     setSelected({ ...place, timezone });
   }
 
@@ -186,20 +162,20 @@ export default function BirthPlaceScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.linen }}>
-      <View style={{ flex: 1, paddingHorizontal: 32 }}>
+      <View style={{ flex: 1, paddingHorizontal: 32, gap: 14 }}>
         {/* Header */}
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: 16, marginBottom: 24 }}>
           <BackButton />
           <View style={{ flex: 1, alignItems: 'center', marginRight: 40 }}>
-            <OnboardingProgress current={6} total={7} />
+            <OnboardingProgress current={5} total={6} />
           </View>
         </View>
 
         <View style={{ gap: 8, marginBottom: 24 }}>
-          <Text style={{ fontSize: 11, color: colors.fog, letterSpacing: 2, textTransform: 'uppercase', fontWeight: '600' }}>
+          <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 11, color: colors.fog, letterSpacing: 2, textTransform: 'uppercase' }}>
             Birth Place
           </Text>
-          <Text style={{ fontSize: 36, color: colors.night, lineHeight: 43, fontWeight: '300' }}>
+          <Text style={{ fontFamily: 'CormorantGaramond-Regular', fontSize: 38, color: colors.night, lineHeight: 46 }}>
             Where were{'\n'}you born?
           </Text>
         </View>
@@ -223,9 +199,11 @@ export default function BirthPlaceScreen() {
             autoCapitalize="words"
             style={{
               flex: 1,
-              fontSize: 15,
+              fontFamily: 'Inter-Regular',
+              fontSize: 16,
               color: colors.night,
               paddingVertical: 14,
+              ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}),
             }}
           />
           {isSearching && <ActivityIndicator color={colors.fog} size="small" />}
@@ -289,6 +267,16 @@ export default function BirthPlaceScreen() {
         {locationError && (
           <Text style={{ fontSize: 13, color: colors.mars }}>{locationError}</Text>
         )}
+
+        {searchError && !selected && (
+          <Text style={{ fontSize: 13, color: colors.fog }}>{searchError}</Text>
+        )}
+
+        {/* Map in the Siderea palette — own vector data, no map API */}
+        <View style={{ marginTop: 8 }}>
+          <BirthPlaceMap lat={selected?.lat ?? null} lon={selected?.lon ?? null} label={selected ? selected.displayName : undefined} />
+          <Text style={{ fontSize: 11, color: colors.fog, marginTop: 6 }}>Place search © OpenStreetMap contributors</Text>
+        </View>
 
         {/* Confirmed selection */}
         {selected && (

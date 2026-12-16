@@ -1,0 +1,137 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.PUSH_LIMITS = exports.KIND_URL = exports.KIND_CATEGORY = void 0;
+exports.slotFor = slotFor;
+exports.ignoredCount = ignoredCount;
+exports.planPush = planPush;
+exports.nextPushState = nextPushState;
+exports.lunarEvent = lunarEvent;
+exports.moonPhaseName = moonPhaseName;
+exports.soulPhaseNow = soulPhaseNow;
+const push_copy_1 = require("./push-copy");
+exports.KIND_CATEGORY = {
+    morning: 'daily', streak_risk: 'rituals', return_3: 'rituals', return_7: 'rituals',
+    new_moon: 'sky', full_moon: 'sky', major_transit: 'sky', transit_teaser: 'sky',
+    weekly_ready: 'insights', soul_season: 'insights',
+    pass_ending: 'account', guest_save: 'account', guest_pass: 'account',
+};
+/** Deep links (Expo Router paths) — the app only follows paths from this list. */
+exports.KIND_URL = {
+    morning: '/today', streak_risk: '/today', return_3: '/today', return_7: '/journal',
+    new_moon: '/journal', full_moon: '/today', major_transit: '/today', transit_teaser: '/today',
+    weekly_ready: '/weekly', soul_season: '/chart', pass_ending: '/today',
+    guest_save: '/account/upgrade', guest_pass: '/account/upgrade',
+};
+exports.PUSH_LIMITS = { perDay: 2, extrasPer7Days: 4, ignoredPause: 5, eveningHour: 19, defaultHour: 8 };
+function slotFor(localHour, pushHour) {
+    const h = typeof pushHour === 'number' && pushHour >= 6 && pushHour <= 11 ? pushHour : exports.PUSH_LIMITS.defaultHour;
+    if (localHour === h)
+        return 'morning';
+    if (localHour === exports.PUSH_LIMITS.eveningHour)
+        return 'evening';
+    return null;
+}
+/** Pushes since the last app open; resets when the user opened the app after the last push. */
+function ignoredCount(s, lastOpenedAt) {
+    if (!s.lastSentAt)
+        return 0;
+    if (typeof lastOpenedAt === 'number' && lastOpenedAt > s.lastSentAt)
+        return 0;
+    return s.ignored ?? 0;
+}
+function dayMinus(day, n) {
+    const d = new Date(`${day}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - n);
+    return d.toISOString().slice(0, 10);
+}
+function planPush(inp, s) {
+    const slot = slotFor(inp.localHour, inp.pushHour);
+    if (!slot)
+        return null;
+    if (ignoredCount(s, inp.lastOpenedAt) >= exports.PUSH_LIMITS.ignoredPause)
+        return null;
+    const hist = s.history ?? [];
+    const today = hist.filter(h => h.startsWith(`${inp.localDay}:`));
+    if (today.length >= exports.PUSH_LIMITS.perDay)
+        return null;
+    const weekStart = dayMinus(inp.localDay, 6);
+    const extras = hist.filter(h => h.slice(0, 10) >= weekStart && !h.endsWith(':morning')).length;
+    const once = new Set(s.once ?? []);
+    const on = (k) => inp.prefs?.[exports.KIND_CATEGORY[k]] !== false;
+    const cands = [];
+    const add = (kind, ok, onceKey, extra = true) => cands.push({ kind, ok, onceKey, extra });
+    if (slot === 'morning') {
+        if (today.length > 0)
+            return null; // one per slot
+        const t = inp.transit && inp.transit.daysFromNow <= 1 ? inp.transit : null;
+        add('guest_pass', inp.isGuest && inp.streak.longest >= 3, 'guest_pass');
+        add(inp.isPremium ? 'major_transit' : 'transit_teaser', !!t, t ? `transit:${t.key}` : undefined);
+        add(inp.lunar === 'full' ? 'full_moon' : 'new_moon', inp.lunar !== null, `moon:${inp.localDay}`);
+        add('soul_season', typeof inp.soulPhase === 'number' && typeof s.soulPhase === 'number' && inp.soulPhase !== s.soulPhase, `soul:${inp.soulPhase}:${inp.localDay.slice(0, 4)}`);
+        add('weekly_ready', inp.isPremium && inp.weekday === 1 && inp.weeklyReady, `weekly:${inp.localDay}`);
+        add('return_7', inp.daysSinceActive === 7, `ret7:${inp.localDay}`);
+        add('return_3', inp.daysSinceActive === 3, `ret3:${inp.localDay}`);
+        add('guest_save', inp.isGuest && inp.streak.longest >= 2, 'guest_save');
+        add('morning', !inp.openedToday, undefined, false);
+    }
+    else {
+        const passLeft = (inp.passUntil ?? 0) - inp.now;
+        add('pass_ending', passLeft > 0 && passLeft <= 6 * 3600_000, `pass_end:${inp.passUntil}`);
+        add('streak_risk', inp.streak.current >= 2 && inp.streak.lastDay === inp.yesterday, undefined, false);
+        // evening never carries a second push of the same day unless it protects the rhythm or the Premium day
+    }
+    for (const c of cands) {
+        if (!c.ok || !on(c.kind))
+            continue;
+        if (c.onceKey && once.has(c.onceKey))
+            continue;
+        if (c.extra && extras >= exports.PUSH_LIMITS.extrasPer7Days)
+            continue;
+        const variant = (0, push_copy_1.pickVariant)(inp.uid, inp.localDay, c.kind, s.lastVariant?.[c.kind]);
+        const { title, body } = (0, push_copy_1.renderCopy)(c.kind, variant, inp.vars);
+        return { kind: c.kind, category: exports.KIND_CATEGORY[c.kind], title, body, url: exports.KIND_URL[c.kind], variant, onceKey: c.onceKey };
+    }
+    return null;
+}
+/** State after a run (also when nothing was sent: keeps the Soul Season baseline current). */
+function nextPushState(s, inp, sent) {
+    const out = { ...s };
+    if (typeof inp.soulPhase === 'number')
+        out.soulPhase = inp.soulPhase;
+    if (!sent)
+        return out;
+    out.history = [...(s.history ?? []), `${inp.localDay}:${sent.kind}`].slice(-20);
+    out.ignored = ignoredCount(s, inp.lastOpenedAt) + 1;
+    out.lastSentAt = inp.now;
+    out.lastVariant = { ...(s.lastVariant ?? {}), [sent.kind]: sent.variant };
+    if (sent.onceKey)
+        out.once = [...(s.once ?? []), sent.onceKey].slice(-40);
+    return out;
+}
+/** New / full moon: the crossing of 0° / 180° happened between yesterday's and today's ephemeris. */
+function lunarEvent(angleYesterday, angleToday) {
+    if (angleYesterday === null || angleToday === null)
+        return null;
+    const a = ((angleYesterday % 360) + 360) % 360, b = ((angleToday % 360) + 360) % 360;
+    if (a > 270 && b < 90)
+        return 'new';
+    if (a < 180 && b >= 180)
+        return 'full';
+    return null;
+}
+function moonPhaseName(angle) {
+    const names = ['New Moon', 'Waxing Crescent', 'First Quarter', 'Waxing Gibbous', 'Full Moon', 'Waning Gibbous', 'Last Quarter', 'Waning Crescent'];
+    return names[Math.floor((((angle + 22.5) % 360) + 360) % 360 / 45)];
+}
+/** Soul Season phase (1–8) and label now, from the stored anchor (same mapping as the app). */
+function soulPhaseNow(anchor, nowMs) {
+    if (!anchor || typeof anchor.angle !== 'number' || typeof anchor.ratePerYear !== 'number')
+        return undefined;
+    const at = typeof anchor.computedAt === 'number' ? anchor.computedAt : Date.parse(String(anchor.computedAt ?? ''));
+    const years = Number.isFinite(at) ? (nowMs - at) / (365.25 * 86400_000) : 0;
+    const angle = (((anchor.angle + anchor.ratePerYear * years) % 360) + 360) % 360;
+    const idx = Math.floor(angle / 45);
+    const labels = ['Early spring', 'Late spring', 'Early summer', 'Late summer', 'Early autumn', 'Late autumn', 'Early winter', 'Late winter'];
+    return { phase: idx + 1, label: labels[idx] };
+}
+//# sourceMappingURL=push-plan.js.map

@@ -1,6 +1,8 @@
 import { Tabs, Redirect, type Href } from 'expo-router';
 import { useUserStore } from '../../lib/store/user-store';
 import { needsPrivacyConsent } from '../../lib/privacy';
+import { View } from 'react-native';
+import { GuestSaveNudge } from '../../components/GuestSaveNudge';
 import { colors } from '../../constants/colors';
 import { StarIcon } from '../../components/icons/StarIcon';
 import { ChartIcon } from '../../components/icons/ChartIcon';
@@ -14,6 +16,7 @@ export default function TabLayout() {
     return <Redirect href={'/onboarding/privacy?mode=update' as Href} />;
   }
   return (
+    <View style={{ flex: 1 }}>
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -62,5 +65,7 @@ export default function TabLayout() {
         }}
       />
     </Tabs>
+      <GuestSaveNudge />
+    </View>
   );
 }

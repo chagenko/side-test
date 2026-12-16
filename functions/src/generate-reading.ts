@@ -1,4 +1,5 @@
 import { MODEL_READING, MODEL_FAST } from './models';
+import { hasPremiumAccess } from './premium';
 import { consumeQuota } from './ai-guard';
 
 const SIGNS = ['aries','taurus','gemini','cancer','leo','virgo','libra','scorpio','sagittarius','capricorn','aquarius','pisces'];
@@ -145,7 +146,7 @@ export const generateReading = onCall(
       throw new HttpsError('not-found', 'User profile not found');
     }
     const userProfile = userSnap.data()!;
-    const isPremium = userProfile.isPremium === true;
+    const isPremium = hasPremiumAccess(userProfile);
 
     if (isPremium) {
       // ── Personal reading ──────────────────────────────────────────────────

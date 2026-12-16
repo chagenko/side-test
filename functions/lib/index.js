@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.generateWeeklyReadingCallable = exports.generateWeeklyReadings = exports.generateReading = exports.refreshSoulSeason = exports.calculateChart = exports.onJournalCreated = exports.onCheckinWritten = exports.devSetPremium = exports.revenuecatWebhook = exports.explainTransit = exports.deleteUser = exports.transitAlertNotifications = exports.morningNotifications = exports.personalReadings = exports.userTransits = exports.genericHoroscopes = exports.dailyEphemeris = void 0;
+exports.generateWeeklyReadingCallable = exports.generateWeeklyReadings = exports.generateReading = exports.refreshSoulSeason = exports.calculateChart = exports.searchPlaces = exports.onJournalCreated = exports.onCheckinWritten = exports.devSetPremium = exports.revenuecatWebhook = exports.explainTransit = exports.deleteUser = exports.claimPremiumPass = exports.pushDispatcher = exports.personalReadings = exports.userTransits = exports.genericHoroscopes = exports.dailyEphemeris = void 0;
 require("./global-options"); // must stay first
 var daily_ephemeris_1 = require("./daily-ephemeris");
 Object.defineProperty(exports, "dailyEphemeris", { enumerable: true, get: function () { return daily_ephemeris_1.dailyEphemeris; } });
@@ -10,9 +10,10 @@ var user_transits_1 = require("./user-transits");
 Object.defineProperty(exports, "userTransits", { enumerable: true, get: function () { return user_transits_1.userTransits; } });
 var personal_readings_1 = require("./personal-readings");
 Object.defineProperty(exports, "personalReadings", { enumerable: true, get: function () { return personal_readings_1.personalReadings; } });
-var notifications_1 = require("./notifications");
-Object.defineProperty(exports, "morningNotifications", { enumerable: true, get: function () { return notifications_1.morningNotifications; } });
-Object.defineProperty(exports, "transitAlertNotifications", { enumerable: true, get: function () { return notifications_1.transitAlertNotifications; } });
+var push_1 = require("./push");
+Object.defineProperty(exports, "pushDispatcher", { enumerable: true, get: function () { return push_1.pushDispatcher; } });
+var premium_1 = require("./premium");
+Object.defineProperty(exports, "claimPremiumPass", { enumerable: true, get: function () { return premium_1.claimPremiumPass; } });
 var delete_user_1 = require("./delete-user");
 Object.defineProperty(exports, "deleteUser", { enumerable: true, get: function () { return delete_user_1.deleteUser; } });
 var explain_transit_1 = require("./explain-transit");
@@ -24,6 +25,8 @@ Object.defineProperty(exports, "devSetPremium", { enumerable: true, get: functio
 var rituals_1 = require("./rituals");
 Object.defineProperty(exports, "onCheckinWritten", { enumerable: true, get: function () { return rituals_1.onCheckinWritten; } });
 Object.defineProperty(exports, "onJournalCreated", { enumerable: true, get: function () { return rituals_1.onJournalCreated; } });
+var places_1 = require("./places");
+Object.defineProperty(exports, "searchPlaces", { enumerable: true, get: function () { return places_1.searchPlaces; } });
 // callAI (open prompt proxy) removed on purpose — see explain-transit.ts
 var calculate_chart_1 = require("./calculate-chart");
 Object.defineProperty(exports, "calculateChart", { enumerable: true, get: function () { return calculate_chart_1.calculateChart; } });

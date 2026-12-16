@@ -2,7 +2,8 @@ import { View, Text, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useUserStore } from '../../lib/store/user-store';
-import { registerForPushNotifications } from '../../lib/firebase/messaging';
+import { registerForPushNotifications, DEFAULT_PUSH_PREFS } from '../../lib/firebase/messaging';
+import { track } from '../../lib/analytics';
 import { setUserProfile } from '../../lib/firebase/firestore';
 import { colors } from '../../constants/colors';
 import { BellIcon } from '../../components/icons/BellIcon';
@@ -14,8 +15,9 @@ export default function NotificationsScreen() {
 
   async function handleEnable() {
     if (!user) return;
-    const token = await registerForPushNotifications(user.uid!);
-    const update = { notificationsEnabled: !!token, morningNotification: !!token, onboardingComplete: true };
+    const token = await registerForPushNotifications(user.uid!).catch(() => null);
+    track('push_permission', { granted: !!token });
+    const update = { notificationsEnabled: !!token, pushPrefs: DEFAULT_PUSH_PREFS, pushHour: user.pushHour ?? 8, onboardingComplete: true };
     updateUser(update);
     await setUserProfile(user.uid!, update).catch(() => {});
     router.replace('/(tabs)/today');
@@ -52,7 +54,7 @@ export default function NotificationsScreen() {
             Start your day{'\n'}with the sky.
           </Text>
           <Text style={{ fontSize: 15, color: colors.dusk, lineHeight: 25 }}>
-            Receive your daily reading each morning at 8:00 AM. No spam, no noise — just your chart.
+            Your reading at 8:00, a gentle note when your rhythm is about to break, and the big moments in your sky. Never more than two a day, never at night. You choose what you get in Settings.
           </Text>
         </View>
 

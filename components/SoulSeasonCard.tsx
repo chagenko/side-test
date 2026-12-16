@@ -2,7 +2,8 @@ import { View, Text, Pressable, LayoutAnimation, Platform, UIManager } from 'rea
 import { useEffect, useRef, useState } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import Svg, { Path } from 'react-native-svg';
-import { colors } from '../constants/colors';
+import { colors, currentColorScheme } from '../constants/colors';
+import { ShareSheet } from './share/ShareSheet';
 import { functions } from '../lib/firebase/config';
 import { deriveSoulSeason, type SoulSeasonAnchor } from '../lib/soul-season';
 import type { UserProfile } from '../types';
@@ -10,10 +11,10 @@ import type { UserProfile } from '../types';
 if (Platform.OS === 'android') UIManager.setLayoutAnimationEnabledExperimental?.(true);
 
 const SEGMENTS = [
-  { key: 'spring', color: '#E3E6DF' },
-  { key: 'summer', color: '#E7DCCD' },
-  { key: 'autumn', color: '#E2CDB6' },
-  { key: 'winter', color: '#DDD8E2' },
+  { key: 'spring', color: '#E3E6DF', dark: '#343A35' },
+  { key: 'summer', color: '#E7DCCD', dark: '#3D3830' },
+  { key: 'autumn', color: '#E2CDB6', dark: '#43382D' },
+  { key: 'winter', color: '#DDD8E2', dark: '#37343D' },
 ] as const;
 
 function Chevron({ open }: { open: boolean }) {
@@ -50,6 +51,7 @@ export function SoulSeasonCard({ user }: { user: UserProfile | null }) {
   const anchor: SoulSeasonAnchor | undefined = user?.soulSeason;
   const requested = useRef(false);
   const [failed, setFailed] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   // Existing users computed before Soul Season existed: compute once
   useEffect(() => {
@@ -72,9 +74,15 @@ export function SoulSeasonCard({ user }: { user: UserProfile | null }) {
 
   return (
     <View style={{ backgroundColor: colors.cloud, borderRadius: 16, padding: 22 }} accessibilityLabel={`Your Soul Season: ${v.headline}. ${v.phase.purpose}`}>
-      <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 11, color: colors.fog, letterSpacing: 2, textTransform: 'uppercase' }}>
-        Your Soul Season
-      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 11, color: colors.fog, letterSpacing: 2, textTransform: 'uppercase' }}>
+          Your Soul Season
+        </Text>
+        <Pressable onPress={() => setShareOpen(true)} accessibilityRole="button" accessibilityLabel="Share your Soul Season" hitSlop={10}
+          style={({ pressed }) => ({ paddingVertical: 4, paddingHorizontal: 10, borderRadius: 100, borderWidth: 1, borderColor: colors.mist, opacity: pressed ? 0.7 : 1 })}>
+          <Text style={{ fontFamily: 'Inter-Medium', fontSize: 12, color: colors.twilight }}>Share ↗</Text>
+        </Pressable>
+      </View>
       <Text style={{ fontFamily: 'CormorantGaramond-Regular', fontSize: 48, lineHeight: 54, color: colors.night, marginTop: 4 }}>
         {v.headline}
       </Text>
@@ -86,7 +94,7 @@ export function SoulSeasonCard({ user }: { user: UserProfile | null }) {
       <View style={{ marginTop: 18, height: 22, justifyContent: 'center' }} accessibilityElementsHidden>
         <View style={{ flexDirection: 'row', gap: 3, height: 8 }}>
           {SEGMENTS.map((s, i) => (
-            <View key={s.key} style={{ flex: 1, backgroundColor: i === seasonIdx ? colors.amber : s.color, borderTopLeftRadius: i === 0 ? 4 : 0, borderBottomLeftRadius: i === 0 ? 4 : 0, borderTopRightRadius: i === 3 ? 4 : 0, borderBottomRightRadius: i === 3 ? 4 : 0 }} />
+            <View key={s.key} style={{ flex: 1, backgroundColor: i === seasonIdx ? colors.amber : (currentColorScheme() === 'dark' ? s.dark : s.color), borderTopLeftRadius: i === 0 ? 4 : 0, borderBottomLeftRadius: i === 0 ? 4 : 0, borderTopRightRadius: i === 3 ? 4 : 0, borderBottomRightRadius: i === 3 ? 4 : 0 }} />
           ))}
         </View>
         <View style={{ position: 'absolute', left: `${v.progress * 100}%`, marginLeft: -7, width: 14, height: 14, borderRadius: 7, backgroundColor: colors.linen, borderWidth: 2, borderColor: colors.night }} />
@@ -103,6 +111,12 @@ export function SoulSeasonCard({ user }: { user: UserProfile | null }) {
       <Expandable title="What does this mean?">
         <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, lineHeight: 23, color: colors.dusk }}>{v.phase.meaning}</Text>
       </Expandable>
+      <ShareSheet
+        visible={shareOpen}
+        onClose={() => setShareOpen(false)}
+        source="soulseason"
+        card={{ kind: 'soulseason', headline: v.headline, phaseLabel: v.subline.split(' · ')[0], purpose: v.phase.purpose, contrast: v.contrast, progress: v.progress }}
+      />
       <Expandable title="How is this calculated?">
         {v.howCalculated.map((p, i) => (
           <Text key={i} style={{ fontFamily: 'Inter-Regular', fontSize: 13, lineHeight: 20, color: i === v.howCalculated.length - 1 ? colors.fog : colors.dusk }}>{p}</Text>

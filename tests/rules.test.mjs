@@ -157,3 +157,13 @@ test('R31 client cannot set its own streak', async () => {
 test('R32 client can record health-data consent and timezone', async () => {
   await assertSucceeds(updateDoc(doc(alice(), 'users/alice'), { healthDataConsent: { version: 1, at: 'now' }, timezone: 'Europe/Berlin' }));
 });
+test('R33 client cannot grant itself a Premium day or touch push state', async () => {
+  await assertFails(updateDoc(doc(alice(), 'users/alice'), { premiumPassUntil: Date.now() + 86_400_000 }));
+  await assertFails(updateDoc(doc(alice(), 'users/alice'), { premiumPassUsed: false }));
+  await assertFails(updateDoc(doc(alice(), 'users/alice'), { push: { ignored: 0 } }));
+});
+test('R34 push preferences: valid hour and prefs allowed, out-of-range hour denied', async () => {
+  await assertSucceeds(updateDoc(doc(alice(), 'users/alice'), { pushHour: 7, pushPrefs: { daily: true, sky: false }, lastOpenedAt: Date.now() }));
+  await assertFails(updateDoc(doc(alice(), 'users/alice'), { pushHour: 3 }));
+  await assertFails(updateDoc(doc(alice(), 'users/alice'), { pushHour: '8' }));
+});

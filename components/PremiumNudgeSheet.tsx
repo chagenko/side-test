@@ -23,7 +23,7 @@ export function PremiumNudgeSheet({ visible, onOpenPaywall, onDismiss }: Props) 
         {/* Card — stop propagation so tapping inside doesn't dismiss */}
         <Pressable
           style={{
-            backgroundColor: 'white',
+            backgroundColor: colors.surface,
             borderTopLeftRadius: 24,
             borderTopRightRadius: 24,
             paddingHorizontal: 28,

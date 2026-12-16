@@ -1,8 +1,7 @@
-import React, { useRef, useState } from 'react';
-import { View, Text, Pressable, ActivityIndicator, Share } from 'react-native';
+import React, { useState } from 'react';
+import { ShareSheet } from './share/ShareSheet';
+import { View, Text, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { captureRef } from 'react-native-view-shot';
-import * as Sharing from 'expo-sharing';
 import { colors, gradients } from '../constants/colors';
 import type { ReadingContent } from '../types';
 
@@ -114,76 +113,27 @@ export function ShareCardContent({
  * native share sheet — no extra native dependencies required.
  */
 export function ShareCard({ reading, dateLabel, moonLabel }: Props) {
-  const cardRef = useRef<View>(null);
-  const [isSharing, setIsSharing] = useState(false);
-
-  async function handleShare() {
-    if (isSharing) return;
-    setIsSharing(true);
-
-    try {
-      // Attempt image capture + native share sheet
-      const isAvailable = await Sharing.isAvailableAsync();
-      if (isAvailable && cardRef.current) {
-        const uri = await captureRef(cardRef as React.RefObject<View>, {
-          format: 'png',
-          quality: 1,
-          result: 'tmpfile',
-        });
-        await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'Share your reading' });
-        return;
-      }
-    } catch {
-      // Fall through to text share
-    }
-
-    // Text fallback
-    await Share.share({
-      message: `${reading.headline}\n\n${firstSentence(reading.energy)}\n\n"${reading.intention}"\n\n— siderea`,
-      title: reading.headline,
-    }).catch(() => null);
-
-    setIsSharing(false);
-  }
-
+  const [open, setOpen] = useState(false);
   return (
-    <View style={{ gap: 12 }}>
-      {/* Capturable card */}
-      <View ref={cardRef} collapsable={false}>
-        <ShareCardContent reading={reading} dateLabel={dateLabel} moonLabel={moonLabel} />
-      </View>
-
-      {/* Share button */}
+    <View>
       <Pressable
-        onPress={handleShare}
-        disabled={isSharing}
+        onPress={() => setOpen(true)}
+        accessibilityRole="button"
         style={({ pressed }) => ({
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 8,
-          backgroundColor: colors.cloud,
-          borderRadius: 100,
-          paddingVertical: 12,
-          paddingHorizontal: 24,
-          opacity: pressed || isSharing ? 0.7 : 1,
+          flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+          backgroundColor: colors.cloud, borderRadius: 100, paddingVertical: 12, paddingHorizontal: 24,
+          opacity: pressed ? 0.7 : 1,
         })}
       >
-        {isSharing ? (
-          <ActivityIndicator size="small" color={colors.twilight} />
-        ) : (
-          <>
-            <Text style={{ fontSize: 16 }}>↗</Text>
-            <Text style={{
-              fontFamily: 'Inter-SemiBold',
-              fontSize: 14,
-              color: colors.night,
-            }}>
-              Share Reading
-            </Text>
-          </>
-        )}
+        <Text style={{ fontSize: 16, color: colors.night }}>↗</Text>
+        <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 14, color: colors.night }}>Share today's reading</Text>
       </Pressable>
+      <ShareSheet
+        visible={open}
+        onClose={() => setOpen(false)}
+        source="today"
+        card={{ kind: 'reading', dateLabel, moonLabel, headline: reading.headline, body: firstSentence(reading.energy ?? ''), intention: reading.intention }}
+      />
     </View>
   );
 }
@@ -191,6 +141,7 @@ export function ShareCard({ reading, dateLabel, moonLabel }: Props) {
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function firstSentence(text: string): string {
+  if (!text) return '';
   const match = text.match(/^[^.!?]+[.!?]/);
   return match ? match[0].trim() : text.split(' ').slice(0, 20).join(' ') + '…';
 }

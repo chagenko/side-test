@@ -1,4 +1,5 @@
-import { View, Text, Pressable, useWindowDimensions, useColorScheme } from 'react-native';
+import { View, Text, Pressable, useWindowDimensions } from 'react-native';
+import { useResolvedScheme } from '../lib/theme';
 import { useMemo } from 'react';
 import Svg, { Circle, Line, Path, G, Text as SvgText } from 'react-native-svg';
 import { colors } from '../constants/colors';
@@ -41,7 +42,7 @@ interface ChartWheelProps {
 
 export function ChartWheel({ chart, isPremium, size, onUnlock, onPlanetPress }: ChartWheelProps) {
   const { width } = useWindowDimensions();
-  const scheme = useColorScheme();
+  const scheme = useResolvedScheme();
   const s = size ?? Math.min(420, width - 32);
   const palette = scheme === 'dark' ? DARK : LIGHT;
 

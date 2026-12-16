@@ -37,9 +37,24 @@ export interface UserProfile {
   soulSeason?: import('../lib/soul-season').SoulSeasonAnchor;   // server-owned
   privacyConsent?: PrivacyConsent;
   analyticsOptOut?: boolean;
+  premiumPassUntil?: number;      // server-owned: ms epoch, 24 h Premium day after a 3-day rhythm
+  premiumPassUsed?: boolean;      // server-owned
+  premiumPassActive?: boolean;    // client-derived, never written
+  paidPremium?: boolean;          // client-derived: the stored isPremium (subscription)
+  pushPrefs?: PushPrefs;
+  pushHour?: number;              // local hour for the daily push, default 8
+  lastOpenedAt?: number;          // ms epoch, written on app foreground (push auto-pause)
   streakCurrent?: number;
   streakLongest?: number;
   streakLastEntryDate?: string;  // YYYY-MM-DD
+}
+
+export interface PushPrefs {
+  daily?: boolean;      // morning reading
+  rituals?: boolean;    // streak reminder, milestones
+  sky?: boolean;        // new/full moon, major transits
+  insights?: boolean;   // weekly, Soul Season, patterns
+  account?: boolean;    // premium day, save-your-chart, trial
 }
 
 // ─── Astrology ───────────────────────────────────────────────────────────────

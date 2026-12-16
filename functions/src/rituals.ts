@@ -2,6 +2,7 @@ import * as admin from 'firebase-admin';
 import { onDocumentWritten, onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { applyActivity, dayDiff, isValidDay, type StreakState } from './streak';
 import { localDayIn } from './local-day';
+import { maybeGrantPass, PASS_STREAK } from './premium';
 
 if (!admin.apps.length) admin.initializeApp();
 
@@ -33,7 +34,16 @@ export async function registerActivity(uid: string, day: unknown): Promise<Strea
     if (!result.changed) return result.state;
     tx.set(userRef, { streak: result.state }, { merge: true });
     return result.state;
+  }).then(async (state) => {
+    // Premium day at a 3-day rhythm (registered users; guests get it after creating an account)
+    if (state && state.current >= PASS_STREAK && snapNeedsPass(state)) await maybeGrantPass(uid).catch(() => null);
+    return state;
   });
+}
+
+/** Cheap pre-check so the auth lookup only runs around the threshold. */
+function snapNeedsPass(state: StreakState): boolean {
+  return state.current >= PASS_STREAK && state.current <= PASS_STREAK + 30;
 }
 
 /** Server-side fields for a check-in. Empty object = nothing to write (prevents trigger loops). */

@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useState } from 'react';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useUserStore } from '../../lib/store/user-store';
 import { signIn, signUp, signInAnonymously, resetPassword } from '../../lib/firebase/auth';
 import { getUserProfile } from '../../lib/firebase/firestore';
@@ -31,7 +31,8 @@ export default function AuthScreen() {
   const [isLoading, setIsLoading]   = useState(false);
   const [isGuest, setIsGuest]       = useState(false);
   const [error, setError]           = useState<ErrorState>(null);
-  const [mode, setMode]             = useState<Mode>('signup');
+  const params = useLocalSearchParams<{ mode?: string }>();
+  const [mode, setMode]             = useState<Mode>(params.mode === 'signin' ? 'signin' : 'signup');
 
   function switchMode(next: Mode) {
     setMode(next);

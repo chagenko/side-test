@@ -12,12 +12,15 @@ service cloud.firestore {
       return data.get(field, null) == null || (data[field] is string && data[field].size() <= n);
     }
     function validProfile(d) {
-      return d.size() <= 60
+      return d.size() <= 80
         && strMax(d, 'email', 254) && strMax(d, 'displayName', 80)
         && strMax(d, 'birthCity', 120) && strMax(d, 'birthCountry', 80)
         && strMax(d, 'birthTimezone', 64) && strMax(d, 'referralCode', 40)
         && strMax(d, 'pushToken', 300) && strMax(d, 'birthDate', 10) && strMax(d, 'birthTime', 5)
         && strMax(d, 'timezone', 64)
+        && (d.get('pushHour', null) == null || (d.pushHour is int && d.pushHour >= 6 && d.pushHour <= 11))
+        && (d.get('pushPrefs', null) == null || (d.pushPrefs is map && d.pushPrefs.size() <= 6))
+        && (d.get('lastOpenedAt', null) == null || d.lastOpenedAt is number)
         && (d.get('healthDataConsent', null) == null || d.healthDataConsent is map)
         && (d.get('sunSign', null) == null || (d.sunSign is string && d.sunSign.lower() in ['aries','taurus','gemini','cancer','leo','virgo','libra','scorpio','sagittarius','capricorn','aquarius','pisces']))
         && (d.get('intents', null) == null || (d.intents is list && d.intents.size() <= 6));
@@ -46,7 +49,8 @@ service cloud.firestore {
     function premiumFields() {
       return ['isPremium', 'premiumExpiresAt', 'premiumSource', 'premiumLastEvent',
               'premiumProductId', 'premiumEnvironment', 'premiumUpdatedAt',
-              'streak', 'soulSeason'];   // counted/computed by Cloud Functions only
+              'premiumPassUntil', 'premiumPassUsed', 'premiumPassGrantedAt',
+              'streak', 'soulSeason', 'push'];   // counted/computed by Cloud Functions only
     }
 
     // ─── Shared, read-only collections ──────────────────────────────────────

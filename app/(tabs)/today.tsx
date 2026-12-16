@@ -15,6 +15,9 @@ import { LockIcon } from '../../components/icons/LockIcon';
 import { CheckIcon } from '../../components/icons/CheckIcon';
 import { TransitExplainModal } from '../../components/TransitExplainModal';
 import { MoodCheckIn } from '../../components/MoodCheckIn';
+import { MoonOrbHero } from '../../components/MoonOrbHero';
+import { PremiumDayBanner } from '../../components/PremiumDayBanner';
+import { PremiumTeaserCard } from '../../components/PremiumTeaserCard';
 import { StreakCard } from '../../components/StreakCard';
 import { JournalEntry } from '../../components/JournalEntry';
 import { PremiumNudgeSheet } from '../../components/PremiumNudgeSheet';
@@ -179,12 +182,13 @@ export default function TodayScreen() {
 
         <View style={{ paddingHorizontal: 20, gap: 20 }}>
           {/* Date + Moon Phase */}
-          <View style={{ marginTop: 4 }}>
+          <View style={{ marginTop: 4, alignItems: 'center' }}>
             <Text style={{
               fontFamily: 'CormorantGaramond-Regular',
               fontSize: 30,
               color: colors.night,
               lineHeight: 36,
+              textAlign: 'center',
             }}>
               {todayFormatted()}
             </Text>
@@ -212,6 +216,11 @@ export default function TodayScreen() {
               </Text>
             )}
           </View>
+
+          {/* Hero: today's moon with orbits (one-time entrance, honours Reduce Motion) */}
+          <MoonOrbHero phase={moonPhase?.phase ?? 'waningCrescent'} illumination={moonPhase?.illumination ?? 0.34} />
+
+          <PremiumDayBanner onKeep={() => setShowPaywall(true)} />
 
           {/* Daily Check-In */}
           {user?.uid && <MoodCheckIn userId={user.uid} />}
@@ -380,26 +389,17 @@ export default function TodayScreen() {
                   </View>
                 )
               ) : (
-                /* Free user — locked upcoming transits card */
-                <Pressable
+                /* Free user — visual teaser (decorative preview, no personal data) */
+                <PremiumTeaserCard
+                  label="Your next 14 days"
+                  title="See what's coming for you"
+                  body={upcomingTransits.length > 0
+                    ? `${upcomingTransits.length} planetary moments are lining up with your chart.`
+                    : 'Know the days that will feel different, before they arrive.'}
+                  chip="Personal transit timeline"
+                  preview="timeline"
                   onPress={() => setShowPaywall(true)}
-                  style={{ backgroundColor: colors.cloud, borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.mist, padding: 24, alignItems: 'center', gap: 10 }}
-                >
-                  <LockIcon size={16} color={colors.fog} />
-                  <Text style={{ fontFamily: 'CormorantGaramond-Medium', fontSize: 18, color: colors.night, textAlign: 'center' }}>
-                    See what's coming
-                  </Text>
-                  <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: colors.dusk, textAlign: 'center', lineHeight: 22 }}>
-                    {upcomingTransits.length > 0
-                      ? `${upcomingTransits.length} planetary events in the next 14 days — unlock to see them.`
-                      : 'Upcoming transits personalized to your chart'}
-                  </Text>
-                  <View style={{ backgroundColor: colors.sage, borderRadius: 100, paddingVertical: 12, paddingHorizontal: 24, marginTop: 4 }}>
-                    <Text style={{ fontFamily: 'Inter-Medium', fontSize: 14, color: 'white' }}>
-                      Unlock Premium →
-                    </Text>
-                  </View>
-                </Pressable>
+                />
               )}
             </View>
           )}
@@ -447,24 +447,15 @@ export default function TodayScreen() {
                 </View>
               )
             ) : (
-              /* Free user — locked weekly teaser */
-              <Pressable
+              /* Free user — visual teaser */
+              <PremiumTeaserCard
+                label="Weekly deep dive"
+                title="Your week, read for you"
+                body="Every Sunday: the themes, turning points and best days of your coming week."
+                chip="Love · Work · Inner world"
+                preview="reading"
                 onPress={() => setShowPaywall(true)}
-                style={{ backgroundColor: colors.cloud, borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.mist, padding: 24, gap: 10, alignItems: 'center' }}
-              >
-                <Text style={{ fontFamily: 'CormorantGaramond-Italic', fontSize: 20, color: colors.fog, opacity: 0.4 }}>
-                  Finding your voice…
-                </Text>
-                <LockIcon size={16} color={colors.fog} />
-                <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: colors.dusk, textAlign: 'center', lineHeight: 22 }}>
-                  Your full weekly reading is waiting
-                </Text>
-                <View style={{ backgroundColor: colors.sage, borderRadius: 100, paddingVertical: 12, paddingHorizontal: 24, marginTop: 4 }}>
-                  <Text style={{ fontFamily: 'Inter-Medium', fontSize: 14, color: 'white' }}>
-                    Unlock Premium →
-                  </Text>
-                </View>
-              </Pressable>
+              />
             )}
           </View>
 

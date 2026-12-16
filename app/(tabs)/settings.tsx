@@ -1,4 +1,4 @@
-import { ScrollView, View, Text, Pressable, Switch, Alert } from 'react-native';
+import { ScrollView, View, Text, Pressable, Switch, Alert, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useState } from 'react';
 import { useRouter, type Href } from 'expo-router';
@@ -11,7 +11,18 @@ import { functions } from '../../lib/firebase/config';
 import { PaywallModal } from '../../components/PaywallModal';
 import { colors } from '../../constants/colors';
 import { config } from '../../constants/config';
-import type { UserProfile } from '../../types';
+import type { UserProfile, PushPrefs } from '../../types';
+import { registerForPushNotifications, DEFAULT_PUSH_PREFS } from '../../lib/firebase/messaging';
+import { useThemeStore } from '../../lib/theme';
+import { track } from '../../lib/analytics';
+
+const PUSH_ROWS: { key: keyof PushPrefs; label: string; description: string }[] = [
+  { key: 'daily',    label: 'Daily reading',      description: 'Every morning' },
+  { key: 'rituals',  label: 'Rhythm reminders',   description: 'At 19:00, only if your streak would break' },
+  { key: 'sky',      label: 'Moon & transits',    description: 'New and full moon, major transits' },
+  { key: 'insights', label: 'Insights',           description: 'Weekly deep dive, Soul Season changes' },
+  { key: 'account',  label: 'Account & Premium day', description: 'Saving your chart, your Premium day' },
+];
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -41,13 +52,38 @@ export default function SettingsScreen() {
   const [showPaywall, setShowPaywall] = useState(false);
   const isGuest = isGuestUser();
 
-  async function handleToggleNotification(
-    key: 'morningNotification' | 'eveningNotification' | 'transitAlerts',
-    value: boolean,
-  ) {
-    if (!user) return;
-    updateUser({ [key]: value });
-    await setUserProfile(user.uid!, { [key]: value });
+  const themePref = useThemeStore(st => st.preference);
+  const setThemePref = useThemeStore(st => st.setPreference);
+  const [pushNote, setPushNote] = useState<string | null>(null);
+  const prefs: PushPrefs = { ...DEFAULT_PUSH_PREFS, ...(user?.pushPrefs ?? {}) };
+  const pushHour = user?.pushHour ?? 8;
+
+  async function handleEnablePush() {
+    if (!user?.uid) return;
+    const token = await registerForPushNotifications(user.uid).catch(() => null);
+    track('push_permission', { granted: !!token, from: 'settings' });
+    if (!token) {
+      setPushNote(Platform.OS === 'web' ? 'Notifications are available in the iPhone and Android app.' : 'Please allow notifications for Siderea in your phone settings.');
+      return;
+    }
+    const update = { notificationsEnabled: true, pushPrefs: prefs, pushHour };
+    updateUser(update);
+    await setUserProfile(user.uid, update).catch(() => null);
+  }
+
+  async function handleTogglePushCategory(key: keyof PushPrefs, value: boolean) {
+    if (!user?.uid) return;
+    const next = { ...prefs, [key]: value };
+    updateUser({ pushPrefs: next });
+    track('push_settings_changed', { category: key, on: value });
+    await setUserProfile(user.uid, { pushPrefs: next }).catch(() => null);
+  }
+
+  async function handlePushHour(h: number) {
+    if (!user?.uid) return;
+    updateUser({ pushHour: h });
+    track('push_settings_changed', { category: 'hour', hour: h });
+    await setUserProfile(user.uid, { pushHour: h }).catch(() => null);
   }
 
   async function handleSignOut() {
@@ -111,31 +147,60 @@ export default function SettingsScreen() {
           <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 11, color: colors.fog, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 12 }}>
             Notifications
           </Text>
-          <View style={{ backgroundColor: colors.cloud, borderRadius: 12, overflow: 'hidden' }}>
-            <SettingRow
-              label="Morning Reading"
-              description="Daily at 8:00 AM"
-              value={user?.morningNotification ?? false}
-              onToggle={(v) => handleToggleNotification('morningNotification', v)}
-            />
-            <View style={{ height: 1, backgroundColor: colors.mist, marginHorizontal: 16 }} />
-            <SettingRow
-              label="Evening Reflection"
-              description="Daily at 8:00 PM"
-              value={user?.eveningNotification ?? false}
-              onToggle={(v) => handleToggleNotification('eveningNotification', v)}
-            />
-            {user?.isPremium && (
-              <>
-                <View style={{ height: 1, backgroundColor: colors.mist, marginHorizontal: 16 }} />
-                <SettingRow
-                  label="Transit Alerts"
-                  description="When a major transit approaches"
-                  value={user?.transitAlerts ?? false}
-                  onToggle={(v) => handleToggleNotification('transitAlerts', v)}
-                />
-              </>
-            )}
+          {!user?.notificationsEnabled ? (
+            <View style={{ backgroundColor: colors.cloud, borderRadius: 12, padding: 16, gap: 10 }}>
+              <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: colors.dusk, lineHeight: 21 }}>
+                Notifications are off. Turn them on for your morning reading and the big moments in your sky. Max two a day, never at night.
+              </Text>
+              <Pressable onPress={handleEnablePush} accessibilityRole="button"
+                style={({ pressed }) => ({ alignSelf: 'flex-start', backgroundColor: colors.night, borderRadius: 100, paddingVertical: 10, paddingHorizontal: 18, opacity: pressed ? 0.85 : 1 })}>
+                <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 14, color: colors.linen }}>Turn on notifications</Text>
+              </Pressable>
+              {pushNote && <Text style={{ fontFamily: 'Inter-Regular', fontSize: 13, color: colors.fog }}>{pushNote}</Text>}
+            </View>
+          ) : (
+            <View style={{ backgroundColor: colors.cloud, borderRadius: 12, overflow: 'hidden' }}>
+              {PUSH_ROWS.map((row, i) => (
+                <View key={row.key}>
+                  {i > 0 && <View style={{ height: 1, backgroundColor: colors.mist, marginHorizontal: 16 }} />}
+                  <SettingRow
+                    label={row.label}
+                    description={row.key === 'daily' ? `Every morning at ${pushHour}:00` : row.description}
+                    value={prefs[row.key] !== false}
+                    onToggle={(v) => handleTogglePushCategory(row.key, v)}
+                  />
+                </View>
+              ))}
+              <View style={{ height: 1, backgroundColor: colors.mist, marginHorizontal: 16 }} />
+              <View style={{ padding: 16, gap: 10 }}>
+                <Text style={{ fontFamily: 'Inter-Medium', fontSize: 15, color: colors.night }}>Morning time</Text>
+                <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                  {[6, 7, 8, 9, 10, 11].map(h => (
+                    <Pressable key={h} onPress={() => handlePushHour(h)} accessibilityRole="button" accessibilityState={{ selected: h === pushHour }}
+                      style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 100, borderWidth: 1.5, borderColor: h === pushHour ? colors.night : colors.mist, backgroundColor: h === pushHour ? colors.night : 'transparent' }}>
+                      <Text style={{ fontFamily: 'Inter-Medium', fontSize: 14, color: h === pushHour ? colors.linen : colors.night }}>{h}:00</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            </View>
+          )}
+        </View>
+
+        {/* Appearance */}
+        <View>
+          <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 11, color: colors.fog, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 12 }}>
+            Appearance
+          </Text>
+          <View style={{ flexDirection: 'row', backgroundColor: colors.cloud, borderRadius: 12, padding: 4 }}>
+            {(['system', 'light', 'dark'] as const).map(opt => (
+              <Pressable key={opt} onPress={() => setThemePref(opt)} accessibilityRole="button" accessibilityState={{ selected: themePref === opt }}
+                style={{ flex: 1, paddingVertical: 10, borderRadius: 9, alignItems: 'center', backgroundColor: themePref === opt ? colors.surface : 'transparent' }}>
+                <Text style={{ fontFamily: themePref === opt ? 'Inter-SemiBold' : 'Inter-Regular', fontSize: 14, color: colors.night }}>
+                  {opt === 'system' ? 'Automatic' : opt === 'light' ? 'Light' : 'Dark'}
+                </Text>
+              </Pressable>
+            ))}
           </View>
         </View>
 
@@ -362,7 +427,7 @@ function SettingRow({
         value={value}
         onValueChange={onToggle}
         trackColor={{ true: colors.sage, false: colors.mist }}
-        thumbColor={colors.linen}
+        thumbColor="#FFFFFF"
       />
     </View>
   );

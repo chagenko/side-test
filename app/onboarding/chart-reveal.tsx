@@ -3,7 +3,9 @@ import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
+import { getRevealVariant, type RevealVariant } from '../../lib/experiments';
+import { ShareSheet } from '../../components/share/ShareSheet';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -16,7 +18,8 @@ import { getCurrentUser } from '../../lib/firebase/auth';
 import { setUserProfile } from '../../lib/firebase/firestore';
 import { functions } from '../../lib/firebase/config';
 import { httpsCallable } from 'firebase/functions';
-import { gradients, colors } from '../../constants/colors';
+import { gradients, brand } from '../../constants/colors';
+import { BirthChartReveal } from '../../components/BirthChartReveal';
 
 function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
@@ -43,6 +46,12 @@ export default function ChartRevealScreen() {
   const router = useRouter();
   const { user, updateUser } = useUserStore();
   const [status, setStatus] = useState<'creating' | 'ready' | 'error'>('creating');
+  const [variant, setVariant] = useState<RevealVariant | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
+  useEffect(() => { getRevealVariant().then(setVariant).catch(() => setVariant('full')); }, []);
+  // Reactive: upgrade.tsx sets isGuest:false → Moon & Rising unlock on this screen
+  const isGuest = user?.isGuest === false ? false : (getCurrentUser()?.isAnonymous ?? false);
+  const locked = isGuest && (variant === 'teased' || variant === 'gated');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const opacity = useSharedValue(0);
@@ -92,6 +101,7 @@ export default function ChartRevealScreen() {
         animateReveal();
         setStatus('ready');
         track('chart_revealed', { guest: firebaseUser.isAnonymous, hasBirthTime: !!user.birthTime });
+        track('onboarding_step', { step: 'reveal' });
 
         // Calculate full natal chart via Cloud Function (async — updates state when done)
         if (user.birthDate && user.birthLat != null && user.birthLon != null) {
@@ -110,7 +120,8 @@ export default function ChartRevealScreen() {
             const { sunSign, moonSign, risingSign } = result.data;
             if (sunSign)   setSun(capitalize(sunSign));
             if (moonSign)  setMoon(capitalize(moonSign));
-            if (risingSign) setRising(capitalize(risingSign));
+            // Without a birth time the Rising sign is not meaningful (noon placeholder)
+            if (risingSign) setRising(user.birthTime ? capitalize(risingSign) : 'Unknown');
             updateUser({ sunSign: sunSign as any, moonSign: moonSign as any, risingSign: risingSign as any });
           }).catch(() => {
             // Chart calc failed — show placeholder, will retry on next app open
@@ -136,7 +147,16 @@ export default function ChartRevealScreen() {
     scale.value   = withDelay(300, withTiming(1, { duration: 800, easing: Easing.out(Easing.back(1.2)) }));
   }
 
-  if (status === 'creating') {
+  function cta(action: 'save' | 'guest' | 'continue' | 'share') {
+    track('reveal_cta', { action, variant: variant ?? 'unknown', guest: isGuest });
+    if (action === 'save') router.push('/account/upgrade?from=reveal' as Href);
+    else if (action === 'share') setShareOpen(true);
+    else router.push('/onboarding/notifications');
+  }
+
+  const chartKnown = moon !== '…' && moon !== '—';
+
+  if (status === 'creating' || variant === null) {
     return (
       <LinearGradient colors={gradients.dawn} style={{ flex: 1 }}>
         <SafeAreaView style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 24 }}>
@@ -152,54 +172,25 @@ export default function ChartRevealScreen() {
   return (
     <LinearGradient colors={gradients.dawn} style={{ flex: 1 }}>
       <SafeAreaView style={{ flex: 1, padding: 32 }}>
-        <Animated.View style={[{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 36 }, animStyle]}>
+        <Animated.View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20 }}>
 
-          {/* Chart wheel */}
-          <Animated.View style={[ringStyle, { alignItems: 'center', justifyContent: 'center' }]}>
-            <View style={{ width: 220, height: 220, borderRadius: 110, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.35)', alignItems: 'center', justifyContent: 'center' }}>
-              <View style={{ width: 170, height: 170, borderRadius: 85, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }}>
-                <View style={{ width: 100, height: 100, borderRadius: 50, borderWidth: 0.75, borderColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ fontSize: 28, color: 'rgba(255,255,255,0.8)' }}>✦</Text>
-                </View>
-              </View>
-            </View>
-          </Animated.View>
+          <BirthChartReveal
+            sun={sun}
+            moon={moon === '…' ? null : moon === '—' ? '' : moon}
+            rising={rising === '…' ? null : rising === '—' || rising === 'Unknown' ? '' : rising}
+            locked={locked}
+          />
 
-          {/* Big 3 */}
-          <View style={{ gap: 16, alignItems: 'center', width: '100%' }}>
-            <Text style={{ fontSize: 28, color: 'white', fontWeight: '300', letterSpacing: 1 }}>
-              Your Birth Chart
-            </Text>
-
-            <View style={{ width: '100%', backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 16, overflow: 'hidden' }}>
-              {[
-                { label: 'Sun', value: sun, glyph: '☉' },
-                { label: 'Moon', value: moon, glyph: '☽' },
-                { label: 'Rising', value: rising, glyph: '↑' },
-              ].map(({ label, value, glyph }, i) => (
-                <View
-                  key={label}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    paddingVertical: 14,
-                    paddingHorizontal: 20,
-                    borderTopWidth: i > 0 ? 1 : 0,
-                    borderTopColor: 'rgba(255,255,255,0.1)',
-                  }}
-                >
-                  <Text style={{ fontSize: 16, color: 'rgba(255,255,255,0.5)', width: 28 }}>{glyph}</Text>
-                  <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', letterSpacing: 2, textTransform: 'uppercase', fontWeight: '600', flex: 1 }}>{label}</Text>
-                  <Text style={{ fontSize: 18, color: 'white', fontWeight: '300' }}>{value}</Text>
-                </View>
-              ))}
-            </View>
-
-            {moon === '…' && (
-              <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', textAlign: 'center' }}>
+          <View style={{ alignItems: 'center' }}>
+            {locked ? (
+              <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: 'rgba(255,255,255,0.85)', textAlign: 'center', lineHeight: 21 }}>
+                Your Moon and Rising are ready.{'\n'}Save your chart for free to see them.
+              </Text>
+            ) : moon === '…' ? (
+              <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', textAlign: 'center' }}>
                 Calculating Moon & Rising…
               </Text>
-            )}
+            ) : null}
           </View>
 
           {errorMsg ? (
@@ -209,20 +200,39 @@ export default function ChartRevealScreen() {
           ) : null}
         </Animated.View>
 
-        <Pressable
-          onPress={() => router.push('/onboarding/notifications')}
-          style={({ pressed }) => ({
-            backgroundColor: 'white',
-            borderRadius: 100,
-            paddingVertical: 16,
-            alignItems: 'center',
-            opacity: pressed ? 0.85 : 1,
-          })}
-        >
-          <Text style={{ fontSize: 16, color: colors.night, fontWeight: '600' }}>
-            Continue
-          </Text>
-        </Pressable>
+        <View style={{ gap: 4 }}>
+          <Pressable
+            onPress={() => cta(isGuest ? 'save' : 'continue')}
+            accessibilityRole="button"
+            style={({ pressed }) => ({
+              backgroundColor: 'white',
+              borderRadius: 100,
+              paddingVertical: 16,
+              alignItems: 'center',
+              opacity: pressed ? 0.85 : 1,
+            })}
+          >
+            <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 16, color: brand.night }}>
+              {!isGuest ? 'Continue' : locked ? 'Save & reveal my chart' : 'Save my chart'}
+            </Text>
+          </Pressable>
+          {isGuest && variant !== 'gated' && (
+            <Pressable onPress={() => cta('guest')} accessibilityRole="button" style={({ pressed }) => ({ paddingVertical: 12, alignItems: 'center', opacity: pressed ? 0.7 : 1 })}>
+              <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: 'rgba(255,255,255,0.85)' }}>Continue as guest</Text>
+            </Pressable>
+          )}
+          {!locked && chartKnown && (
+            <Pressable onPress={() => cta('share')} accessibilityRole="button" style={({ pressed }) => ({ paddingVertical: 12, alignItems: 'center', opacity: pressed ? 0.7 : 1 })}>
+              <Text style={{ fontFamily: 'Inter-Medium', fontSize: 15, color: 'white' }}>Share my Big Three ↗</Text>
+            </Pressable>
+          )}
+        </View>
+        <ShareSheet
+          visible={shareOpen}
+          onClose={() => setShareOpen(false)}
+          card={{ kind: 'bigthree', sun, moon: chartKnown ? moon : '', rising: rising === 'Unknown' || rising === '—' || rising === '…' ? '' : rising }}
+          source="reveal"
+        />
       </SafeAreaView>
     </LinearGradient>
   );

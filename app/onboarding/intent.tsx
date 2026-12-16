@@ -1,7 +1,9 @@
-import { View, Text, Pressable, TextInput, ScrollView } from 'react-native';
+import { View, Text, Pressable, TextInput, ScrollView, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
+import { getCurrentUser, signInAnonymously } from '../../lib/firebase/auth';
+import { track } from '../../lib/analytics';
 import { useUserStore } from '../../lib/store/user-store';
 import { colors } from '../../constants/colors';
 import { OnboardingProgress } from '../../components/OnboardingProgress';
@@ -29,12 +31,30 @@ export default function IntentScreen() {
     );
   }
 
-  function handleContinue() {
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
+
+  // Chart first, account second: a silent guest session lets us calculate and store the chart;
+  // the reveal screen then asks to save it (guest → email on the same uid keeps everything).
+  async function handleContinue() {
+    if (starting) return;
     updateUser({
       intents: selected.length > 0 ? selected : undefined,
       referralCode: refCode.trim() ? refCode.trim().toLowerCase() : undefined,
     });
-    router.push('/onboarding/auth');
+    setStarting(true);
+    setStartError(null);
+    try {
+      if (!getCurrentUser()) {
+        await signInAnonymously();
+        track('signup_completed', { method: 'guest_auto' });
+      }
+      router.push('/onboarding/chart-reveal');
+    } catch {
+      setStartError('No connection. Check your internet and try again.');
+    } finally {
+      setStarting(false);
+    }
   }
 
   return (
@@ -48,7 +68,7 @@ export default function IntentScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <BackButton />
           <View style={{ flex: 1, alignItems: 'center', marginRight: 40 }}>
-            <OnboardingProgress current={7} total={7} />
+            <OnboardingProgress current={6} total={6} />
           </View>
         </View>
 
@@ -121,13 +141,20 @@ export default function IntentScreen() {
           />
         </View>
 
+        {startError && (
+          <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: colors.mars, textAlign: 'center' }}>{startError}</Text>
+        )}
         <Pressable
           onPress={handleContinue}
-          style={{ backgroundColor: colors.night, borderRadius: 100, paddingVertical: 16, alignItems: 'center' }}
+          disabled={starting}
+          accessibilityRole="button"
+          style={({ pressed }) => ({ backgroundColor: colors.night, borderRadius: 100, paddingVertical: 16, alignItems: 'center', opacity: pressed || starting ? 0.85 : 1 })}
         >
-          <Text style={{ fontSize: 16, color: colors.linen, fontWeight: '600' }}>
-            {selected.length > 0 ? 'Create My Chart' : 'Skip & Continue'}
-          </Text>
+          {starting
+            ? <ActivityIndicator color={colors.linen} />
+            : <Text style={{ fontSize: 16, color: colors.linen, fontWeight: '600' }}>
+                {selected.length > 0 ? 'Create My Chart' : 'Skip & Continue'}
+              </Text>}
         </Pressable>
       </ScrollView>
     </SafeAreaView>

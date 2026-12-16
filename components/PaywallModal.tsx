@@ -193,7 +193,7 @@ export function PaywallModal({ visible, onClose }: Props) {
                         </View>
                       )}
                     </View>
-                    <Text style={{ fontFamily: 'Inter-Regular', fontSize: 12, color: isSelected ? 'rgba(255,255,255,0.65)' : colors.fog }}>
+                    <Text style={{ fontFamily: 'Inter-Regular', fontSize: 12, color: isSelected ? colors.mist : colors.fog }}>
                       {subLabel}
                     </Text>
                   </View>

@@ -11,13 +11,15 @@ import { functions } from '../../lib/firebase/config';
 import { ChartWheel } from '../../components/ChartWheel';
 import { PlanetCard } from '../../components/PlanetCard';
 import { PaywallModal } from '../../components/PaywallModal';
-import { colors, gradients } from '../../constants/colors';
+import { colors, gradients, brand } from '../../constants/colors';
 import {
   getBigThreeInterpretation,
   getAspectDescription,
 } from '../../constants/interpretations';
 import { LockIcon } from '../../components/icons/LockIcon';
 import { SoulSeasonCard } from '../../components/SoulSeasonCard';
+import { ShareSheet } from '../../components/share/ShareSheet';
+import { trackTap } from '../../lib/analytics';
 import type { NatalChart, PlanetPosition, AspectType } from '../../types';
 
 // ── Aspect calculation (shared with ChartWheel) ───────────────────────────────
@@ -83,6 +85,7 @@ export default function ChartScreen() {
   const { user, isLoaded } = useUserStore();
   const [chart, setChart] = useState<NatalChart | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [shareOpen, setShareOpen] = useState(false);
   const [isRecalculating, setIsRecalculating] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
   const [chartMissing, setChartMissing] = useState(false); // doc doesn't exist vs load error
@@ -268,6 +271,9 @@ export default function ChartScreen() {
   const sunSign  = sunPos?.sign  ?? chart.ascendant;
   const moonSign = moonPos?.sign ?? chart.ascendant;
   const bigThreeText = getBigThreeInterpretation(sunSign, moonSign, chart.ascendant);
+  // Without a birth time the ascendant is a noon placeholder — never present it as fact
+  const risingKnown = !!user?.birthTime;
+  const risingLabel = risingKnown ? `${capitalize(chart.ascendant)} Rising` : 'Rising unknown';
 
   // Aspects (premium content)
   const aspects = calcAspects(allPositions);
@@ -283,14 +289,30 @@ export default function ChartScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* Header */}
-        <View style={{ marginTop: 8 }}>
-          <Text style={{ fontFamily: 'CormorantGaramond-Regular', fontSize: 28, color: colors.night }}>
-            Your Chart
-          </Text>
-          <Text style={{ fontFamily: 'Inter-Medium', fontSize: 12, color: colors.fog, letterSpacing: 1, textTransform: 'uppercase', marginTop: 4 }}>
-            {capitalize(chart.ascendant)} Rising
-          </Text>
+        <View style={{ marginTop: 8, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+          <View>
+            <Text style={{ fontFamily: 'CormorantGaramond-Regular', fontSize: 28, color: colors.night }}>
+              Your Chart
+            </Text>
+            <Text style={{ fontFamily: 'Inter-Medium', fontSize: 12, color: colors.fog, letterSpacing: 1, textTransform: 'uppercase', marginTop: 4 }}>
+              {risingLabel}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => { trackTap('chart', 'header', 'share_big_three'); setShareOpen(true); }}
+            accessibilityRole="button"
+            accessibilityLabel="Share your Big Three"
+            style={({ pressed }) => ({ marginTop: 6, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 100, backgroundColor: colors.cloud, opacity: pressed ? 0.7 : 1 })}
+          >
+            <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 13, color: colors.night }}>Share ↗</Text>
+          </Pressable>
         </View>
+        <ShareSheet
+          visible={shareOpen}
+          onClose={() => setShareOpen(false)}
+          source="chart"
+          card={{ kind: 'bigthree', sun: capitalize(sunSign), moon: capitalize(moonSign), rising: risingKnown ? capitalize(chart.ascendant) : '' }}
+        />
 
         {/* Chart Wheel */}
         <ChartWheel
@@ -334,7 +356,7 @@ export default function ChartScreen() {
         <SectionDivider label="Your Big Three" />
         <View style={{ backgroundColor: colors.cloud, borderRadius: 12, padding: 20, gap: 10 }}>
           <Text style={{ fontFamily: 'CormorantGaramond-Medium', fontSize: 20, color: colors.night, lineHeight: 26 }}>
-            {capitalize(sunSign)} Sun · {capitalize(moonSign)} Moon · {capitalize(chart.ascendant)} Rising
+            {capitalize(sunSign)} Sun · {capitalize(moonSign)} Moon · {risingLabel}
           </Text>
           <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, lineHeight: 24 }}>
             {bigThreeText}
@@ -394,7 +416,7 @@ export default function ChartScreen() {
                 Complete personality map with detailed interpretations
               </Text>
               <View style={{ backgroundColor: 'white', borderRadius: 100, paddingVertical: 12, paddingHorizontal: 28, marginTop: 8 }}>
-                <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 15, color: colors.night }}>
+                <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 15, color: brand.night }}>
                   Unlock — Try 7 Days Free →
                 </Text>
               </View>

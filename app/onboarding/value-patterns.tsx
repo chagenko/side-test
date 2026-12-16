@@ -24,7 +24,7 @@ export default function ValuePatternsScreen() {
             <BackButton light />
           </View>
           <View style={{ alignItems: 'center', paddingTop: 24, paddingBottom: 8, gap: 20 }}>
-            <OnboardingProgress current={2} total={7} light />
+            <OnboardingProgress current={2} total={6} light />
             <View style={{
               width: 88,
               height: 88,

@@ -177,6 +177,13 @@ export async function withdrawHealthDataConsent(userId: string): Promise<void> {
   await setUserProfile(userId, { healthDataConsent: null });
 }
 
+/** Latest check-ins (newest first) for the Journal timeline moods and the Mood × Moon view. */
+export async function getRecentCheckIns(userId: string, count = 30): Promise<DailyCheckIn[]> {
+  const q = query(collection(db, 'users', userId, 'checkins'), orderBy('date', 'desc'), limit(count));
+  const snap = await getDocs(q);
+  return snap.docs.map(d => d.data() as DailyCheckIn);
+}
+
 export async function getCheckIn(userId: string, date: string): Promise<DailyCheckIn | null> {
   const snap = await getDoc(doc(db, 'users', userId, 'checkins', date));
   return snap.exists() ? (snap.data() as DailyCheckIn) : null;

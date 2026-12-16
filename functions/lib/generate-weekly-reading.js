@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.generateWeeklyReadingCallable = exports.generateWeeklyReadings = void 0;
 const models_1 = require("./models");
+const premium_1 = require("./premium");
 const ai_guard_1 = require("./ai-guard");
 const functions = require("firebase-functions/v2");
 const admin = require("firebase-admin");
@@ -165,7 +166,7 @@ exports.generateWeeklyReadingCallable = (0, https_1.onCall)({
     const userId = request.auth.uid;
     // Check premium
     const userSnap = await db.doc(`users/${userId}`).get();
-    if (!userSnap.exists || userSnap.data()?.isPremium !== true) {
+    if (!userSnap.exists || !(0, premium_1.hasPremiumAccess)(userSnap.data())) {
         throw new https_1.HttpsError('permission-denied', 'Premium required for weekly readings');
     }
     const today = new Date();

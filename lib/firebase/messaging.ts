@@ -1,55 +1,74 @@
 import * as Notifications from 'expo-notifications';
+import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { setUserProfile } from './firestore';
+import type { PushPrefs } from '../../types';
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: false,
-    shouldSetBadge: false,
-  }),
-});
+if (Platform.OS !== 'web') {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowAlert: true,
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    }),
+  });
+}
 
-export async function registerForPushNotifications(
-  userId: string,
-): Promise<string | null> {
+export const DEFAULT_PUSH_PREFS: Required<PushPrefs> = { daily: true, rituals: true, sky: true, insights: true, account: true };
+
+/** EAS project id is required for Expo push tokens (run `eas init` once → app.json extra.eas.projectId). */
+function projectId(): string | undefined {
+  return (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId
+    ?? (Constants as unknown as { easConfig?: { projectId?: string } }).easConfig?.projectId;
+}
+
+async function expoToken(): Promise<string | null> {
+  const id = projectId();
+  if (!id) {
+    if (__DEV__) console.warn('[push] No EAS projectId — run `npx eas init`. Push tokens are disabled.');
+    return null;
+  }
+  const { data } = await Notifications.getExpoPushTokenAsync({ projectId: id });
+  return data;
+}
+
+/** Asks for permission (after the chart reveal, never on first launch) and stores the token. */
+export async function registerForPushNotifications(userId: string): Promise<string | null> {
+  if (Platform.OS === 'web') return null;
   const { status: existingStatus } = await Notifications.getPermissionsAsync();
   let finalStatus = existingStatus;
-
   if (existingStatus !== 'granted') {
     const { status } = await Notifications.requestPermissionsAsync();
     finalStatus = status;
   }
-
   if (finalStatus !== 'granted') return null;
 
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('default', {
-      name: 'default',
-      importance: Notifications.AndroidImportance.MAX,
-      vibrationPattern: [0, 250, 250, 250],
+      name: 'Siderea',
+      importance: Notifications.AndroidImportance.HIGH,
+      vibrationPattern: [0, 200, 120, 200],
     });
   }
 
-  const { data: token } = await Notifications.getExpoPushTokenAsync();
+  const token = await expoToken().catch(() => null);
+  if (!token) return null;
   await setUserProfile(userId, { pushToken: token, notificationsEnabled: true });
   return token;
 }
 
-export async function scheduleLocalNotification(
-  title: string,
-  body: string,
-  hour: number,
-  minute = 0,
-): Promise<string> {
-  return Notifications.scheduleNotificationAsync({
-    content: { title, body, sound: false },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.CALENDAR, hour, minute, repeats: true },
-  });
+/** Tokens can change (reinstall, restore). Refresh silently if permission is already granted. */
+export async function refreshPushToken(userId: string, current?: string): Promise<void> {
+  if (Platform.OS === 'web') return;
+  const { status } = await Notifications.getPermissionsAsync();
+  if (status !== 'granted') return;
+  const token = await expoToken().catch(() => null);
+  if (token && token !== current) await setUserProfile(userId, { pushToken: token }).catch(() => null);
 }
 
 export async function cancelAllNotifications(): Promise<void> {
+  if (Platform.OS === 'web') return;
   await Notifications.cancelAllScheduledNotificationsAsync();
 }

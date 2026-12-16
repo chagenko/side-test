@@ -43,7 +43,7 @@ export function TransitPill({ transit, isPremium: _isPremium, onPress }: Props) 
         paddingVertical: 7,
         paddingHorizontal: 12,
         borderRadius: 100,
-        backgroundColor: 'white',
+        backgroundColor: colors.surface,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.06,

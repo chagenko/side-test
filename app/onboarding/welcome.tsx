@@ -1,7 +1,7 @@
 import { View, Text, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useEffect } from 'react';
 import Animated, {
   useSharedValue,
@@ -11,7 +11,7 @@ import Animated, {
   withSpring,
   Easing,
 } from 'react-native-reanimated';
-import { colors, gradients } from '../../constants/colors';
+import { colors, gradients, brand } from '../../constants/colors';
 import { MoonIcon } from '../../components/icons/MoonIcon';
 
 export default function WelcomeScreen() {
@@ -114,13 +114,20 @@ export default function WelcomeScreen() {
               opacity: pressed ? 0.85 : 1,
             })}
           >
-            <Text style={{ fontSize: 16, fontWeight: '600', color: colors.night }}>
+            <Text style={{ fontSize: 16, fontWeight: '600', color: brand.night }}>
               Begin
             </Text>
           </Pressable>
-          <Text style={{ fontSize: 13, color: 'rgba(255,255,255,0.55)', textAlign: 'center' }}>
+          <Text style={{ fontSize: 13, color: 'rgba(255,255,255,0.7)', textAlign: 'center' }}>
             No payment required to start
           </Text>
+          <Pressable
+            onPress={() => router.push('/onboarding/auth?mode=signin' as Href)}
+            accessibilityRole="link"
+            style={({ pressed }) => ({ paddingVertical: 8, alignItems: 'center', opacity: pressed ? 0.7 : 1 })}
+          >
+            <Text style={{ fontFamily: 'Inter-Medium', fontSize: 14, color: 'white' }}>I already have an account</Text>
+          </Pressable>
         </Animated.View>
       </SafeAreaView>
     </LinearGradient>

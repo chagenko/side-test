@@ -153,3 +153,33 @@ test('F21 sandbox test accounts can simulate premium ONLY in the sandbox project
   assert.equal(mayTogglePremium({ email: 'chris@siderea.app', email_verified: true }, false), true);
   assert.equal(mayTogglePremium({ email: 'chris@siderea.app', email_verified: false }, false), false);
 });
+test('F25 production project never opens the sandbox path, even if ALLOW_TEST_PREMIUM were true', () => {
+  const persona = { email: 'mara@test.siderea.app', email_verified: false };
+  assert.equal(mayTogglePremium(persona, true, 'side-test-2d4c4'), false);
+  assert.equal(mayTogglePremium(persona, true, 'siderea-staging'), true);
+});
+
+// ── Place search proxy ───────────────────────────────────────────────────
+const places = require('../functions/lib/places.js');
+test('F22 place query is normalised and bounded', () => {
+  assert.equal(places.normaliseQuery('  Hattingen  '), 'hattingen');
+  assert.equal(places.normaliseQuery('ko'), null);
+  assert.equal(places.normaliseQuery('x'.repeat(81)), null);
+  assert.equal(places.normaliseQuery('<script>köln</script>'), 'scriptköln/script');   // angle brackets stripped
+  assert.equal(places.normaliseQuery(42), null);
+});
+test('F23 per-IP daily limit on place search (works before sign-up)', async () => {
+  const day = new Date().toISOString().slice(0, 10);
+  const crypto = await import('node:crypto');
+  const h = crypto.createHash('sha256').update('203.0.113.9').digest('hex').slice(0, 32);
+  await db.doc(`_system/placeQuota_${day}_${h}`).set({ count: places.PLACE_LIMITS.perIpPerDay });
+  assert.equal(await code(places.consumePlaceQuota('203.0.113.9')), 'resource-exhausted');
+  assert.equal(await code(places.consumePlaceQuota('203.0.113.10')), 'ok');
+});
+test('F24 cached place results are served without calling a provider', async () => {
+  const crypto = await import('node:crypto');
+  const h = crypto.createHash('sha256').update('hattingen').digest('hex').slice(0, 32);
+  await db.doc(`geocache/${h}`).set({ q: 'hattingen', places: [{ id: 'x', city: 'Hattingen', country: 'Germany', displayName: 'Hattingen, Germany', lat: 51.4, lon: 7.18, timezone: 'Europe/Berlin' }], at: Date.now() });
+  const r = await places.searchPlaces.run({ data: { q: 'Hattingen' }, rawRequest: { ip: '198.51.100.1' } });
+  assert.equal(r.source, 'cache'); assert.equal(r.places[0].city, 'Hattingen');
+});

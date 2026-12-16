@@ -1,7 +1,10 @@
 import { View, Text, Pressable, TextInput, KeyboardAvoidingView, Platform, ScrollView, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useState } from 'react';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams, type Href } from 'expo-router';
+import { httpsCallable } from 'firebase/functions';
+import { functions } from '../../lib/firebase/config';
+import { PASS_STREAK } from '../../lib/premium-pass';
 import { upgradeGuest } from '../../lib/firebase/auth';
 import { setUserProfile } from '../../lib/firebase/firestore';
 import { useUserStore } from '../../lib/store/user-store';
@@ -12,7 +15,10 @@ import { BackButton } from '../../components/BackButton';
 /** Guest → email account on the SAME uid, so chart, journal, check-ins and streak are kept. */
 export default function UpgradeGuestScreen() {
   const router = useRouter();
-  const { updateUser } = useUserStore();
+  const { user, updateUser } = useUserStore();
+  const { from } = useLocalSearchParams<{ from?: string }>();
+  const fromReveal = from === 'reveal';
+  const earnedPass = (user?.streak?.longest ?? 0) >= PASS_STREAK && !user?.premiumPassUsed && !user?.paidPremium;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -27,7 +33,9 @@ export default function UpgradeGuestScreen() {
       const u = await upgradeGuest(email.trim(), password);
       await setUserProfile(u.uid, { email: email.trim(), isGuest: false });
       updateUser({ email: email.trim(), isGuest: false });
-      track('signup_completed', { method: 'guest_upgrade' });
+      track('signup_completed', { method: 'guest_upgrade', from: from ?? 'app' });
+      // A guest who already kept a 3-day rhythm gets the Premium day now (server decides)
+      httpsCallable(functions, 'claimPremiumPass')({}).catch(() => null);
       router.back();
     } catch (e: unknown) {
       const code = (e as { code?: string }).code ?? '';
@@ -55,10 +63,21 @@ export default function UpgradeGuestScreen() {
         <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 32, gap: 14 }} keyboardShouldPersistTaps="handled">
           <View style={{ paddingTop: 16, marginBottom: 24 }}><BackButton /></View>
           <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 11, color: colors.fog, letterSpacing: 2, textTransform: 'uppercase' }}>Create Account</Text>
-          <Text style={{ fontFamily: 'CormorantGaramond-Regular', fontSize: 38, color: colors.night, lineHeight: 46 }}>Keep everything{'\n'}you started.</Text>
-          <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, lineHeight: 24, marginBottom: 12 }}>
-            Your chart, journal, check-ins and rhythm move to your new account automatically.
+          <Text style={{ fontFamily: 'CormorantGaramond-Regular', fontSize: 38, color: colors.night, lineHeight: 46 }}>
+            {fromReveal ? <>Save your{'\n'}chart.</> : <>Keep everything{'\n'}you started.</>}
           </Text>
+          <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, lineHeight: 24, marginBottom: earnedPass ? 0 : 12 }}>
+            {fromReveal
+              ? 'Free, no payment. Your Moon and Rising appear right after, and your chart is safe on every device.'
+              : 'Your chart, journal, check-ins and rhythm move to your new account automatically.'}
+          </Text>
+          {earnedPass && (
+            <View style={{ backgroundColor: colors.cloud, borderRadius: 12, padding: 14, marginBottom: 12 }}>
+              <Text style={{ fontFamily: 'Inter-Medium', fontSize: 14, color: colors.night, lineHeight: 21 }}>
+                ✦ You kept a {PASS_STREAK}-day rhythm. Your account comes with one free Premium day.
+              </Text>
+            </View>
+          )}
           <TextInput value={email} onChangeText={setEmail} placeholder="your@email.com" placeholderTextColor={colors.fog}
             keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" style={input} />
           <TextInput value={password} onChangeText={setPassword} placeholder="Password (min. 8 characters)" placeholderTextColor={colors.fog}
@@ -69,8 +88,14 @@ export default function UpgradeGuestScreen() {
           <Pressable onPress={submit} disabled={!valid || loading} accessibilityRole="button"
             style={({ pressed }) => ({ backgroundColor: valid ? colors.night : colors.mist, borderRadius: 100, paddingVertical: 16, alignItems: 'center', opacity: pressed ? 0.85 : 1 })}>
             {loading ? <ActivityIndicator color={colors.linen} /> : (
-              <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 16, color: valid ? colors.linen : colors.fog }}>Create account</Text>
+              <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 16, color: valid ? colors.linen : colors.fog }}>
+                {fromReveal ? 'Save & reveal my chart' : 'Create account'}
+              </Text>
             )}
+          </Pressable>
+          <Pressable onPress={() => router.push('/onboarding/auth?mode=signin' as Href)} accessibilityRole="link"
+            style={({ pressed }) => ({ paddingVertical: 14, alignItems: 'center', opacity: pressed ? 0.7 : 1 })}>
+            <Text style={{ fontFamily: 'Inter-Medium', fontSize: 14, color: colors.twilight }}>I already have an account</Text>
           </Pressable>
         </View>
       </KeyboardAvoidingView>

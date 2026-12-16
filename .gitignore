@@ -55,3 +55,6 @@ ui-debug.log
 
 # Sandbox / staging env (contains staging keys)
 .env.staging
+
+# Per-project Functions params (deploy-time only, never commit)
+functions/.env.*

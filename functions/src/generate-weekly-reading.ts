@@ -1,4 +1,5 @@
 import { MODEL_READING } from './models';
+import { hasPremiumAccess } from './premium';
 import { consumeQuota } from './ai-guard';
 import * as functions from 'firebase-functions/v2';
 import * as admin from 'firebase-admin';
@@ -224,7 +225,7 @@ export const generateWeeklyReadingCallable = onCall(
 
     // Check premium
     const userSnap = await db.doc(`users/${userId}`).get();
-    if (!userSnap.exists || userSnap.data()?.isPremium !== true) {
+    if (!userSnap.exists || !hasPremiumAccess(userSnap.data())) {
       throw new HttpsError('permission-denied', 'Premium required for weekly readings');
     }
 
