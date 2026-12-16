@@ -13,7 +13,7 @@ export type PushCategory = 'daily' | 'rituals' | 'sky' | 'insights' | 'account';
 export interface PushPrefs { daily?: boolean; rituals?: boolean; sky?: boolean; insights?: boolean; account?: boolean }
 
 export const KIND_CATEGORY: Record<PushKind, PushCategory> = {
-  morning: 'daily', streak_risk: 'rituals', return_3: 'rituals', return_7: 'rituals',
+  morning: 'daily', streak_risk: 'rituals', challenge: 'rituals', return_3: 'rituals', return_7: 'rituals',
   new_moon: 'sky', full_moon: 'sky', major_transit: 'sky', transit_teaser: 'sky',
   weekly_ready: 'insights', soul_season: 'insights',
   pass_ending: 'account', guest_save: 'account', guest_pass: 'account',
@@ -21,7 +21,7 @@ export const KIND_CATEGORY: Record<PushKind, PushCategory> = {
 
 /** Deep links (Expo Router paths) — the app only follows paths from this list. */
 export const KIND_URL: Record<PushKind, string> = {
-  morning: '/today', streak_risk: '/today', return_3: '/today', return_7: '/journal',
+  morning: '/today', streak_risk: '/today', challenge: '/today', return_3: '/today', return_7: '/journal',
   new_moon: '/journal', full_moon: '/today', major_transit: '/today', transit_teaser: '/today',
   weekly_ready: '/weekly', soul_season: '/chart', pass_ending: '/today',
   guest_save: '/account/upgrade', guest_pass: '/account/upgrade',
@@ -58,6 +58,8 @@ export interface PlanInput {
   weeklyReady: boolean;
   soulPhase?: number;
   passUntil?: number;
+  /** 3-day Premium challenge still open (no paid Premium, Premium day not used yet). */
+  challengeActive?: boolean;
   vars: CopyVars;
 }
 
@@ -122,7 +124,9 @@ export function planPush(inp: PlanInput, s: PushState): PlannedPush | null {
   } else {
     const passLeft = (inp.passUntil ?? 0) - inp.now;
     add('pass_ending', passLeft > 0 && passLeft <= 6 * 3600_000, `pass_end:${inp.passUntil}`);
-    add('streak_risk', inp.streak.current >= 2 && inp.streak.lastDay === inp.yesterday, undefined, false);
+    const alive = inp.streak.lastDay === inp.yesterday;
+    add('challenge', !!inp.challengeActive && alive && inp.streak.current >= 1 && inp.streak.current <= 2, undefined, false);
+    add('streak_risk', inp.streak.current >= 2 && alive, undefined, false);
     // evening never carries a second push of the same day unless it protects the rhythm or the Premium day
   }
 

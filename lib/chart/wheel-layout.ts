@@ -19,6 +19,10 @@ export interface WheelInput {
   size: number;
   isPremium: boolean;
   palette: WheelPalette;
+  /** Account lock (teased reveal): these planets show as empty placeholders. */
+  hiddenPlanets?: string[];
+  /** Account lock: no AC/MC axes or labels (the Rising sign must not be readable). */
+  hideAngles?: boolean;
 }
 
 export type Prim =
@@ -149,13 +153,15 @@ export function layoutWheel(input: WheelInput): Prim[] {
 
   // ── Axes (stop at the aspect field, centre stays free) ──────────────────
   const mc = input.midheaven ? absLon(input.midheaven.sign, input.midheaven.degree) : cusps[9];
-  for (const [lon, w] of [[asc, 1.4], [asc + 180, 0.9], [mc, 1.4], [mc + 180, 0.9]] as [number, number][]) {
-    const a = pt(lon, rAspect), b = pt(lon, rSignInner);
-    p.push({ k: 'line', x1: f(a.x), y1: f(a.y), x2: f(b.x), y2: f(b.y), stroke: c.dusk, sw: w });
+  if (!input.hideAngles) {
+    for (const [lon, w] of [[asc, 1.4], [asc + 180, 0.9], [mc, 1.4], [mc + 180, 0.9]] as [number, number][]) {
+      const a = pt(lon, rAspect), b = pt(lon, rSignInner);
+      p.push({ k: 'line', x1: f(a.x), y1: f(a.y), x2: f(b.x), y2: f(b.y), stroke: c.dusk, sw: w });
+    }
+    const acL = pt(asc, rAspect - 13), mcL = pt(mc, rAspect - 11);
+    p.push({ k: 'text', x: f(acL.x + 3), y: f(acL.y), text: 'AC', size: 11, color: c.sage, weight: 600, font: 'sans' });
+    p.push({ k: 'text', x: f(mcL.x), y: f(mcL.y), text: 'MC', size: 11, color: c.sage, weight: 600, font: 'sans' });
   }
-  const acL = pt(asc, rAspect - 13), mcL = pt(mc, rAspect - 11);
-  p.push({ k: 'text', x: f(acL.x + 3), y: f(acL.y), text: 'AC', size: 11, color: c.sage, weight: 600, font: 'sans' });
-  p.push({ k: 'text', x: f(mcL.x), y: f(mcL.y), text: 'MC', size: 11, color: c.sage, weight: 600, font: 'sans' });
 
   // ── Aspects (premium) ───────────────────────────────────────────────────
   const planets = input.positions.map(pos => ({ ...pos, lon: absLon(pos.sign, pos.degree) }));
@@ -175,7 +181,7 @@ export function layoutWheel(input: WheelInput): Prim[] {
   const minSep = (2 * Math.asin(Math.min(1, (gr + 2.5) / rGlyph)) * 180) / Math.PI;
   const disp = spreadLongitudes(planets.map(x => x.lon), minSep);
   planets.forEach((pl, i) => {
-    const visible = isPremium || FREE_PLANETS.includes(pl.planet);
+    const visible = (isPremium || FREE_PLANETS.includes(pl.planet)) && !(input.hiddenPlanets ?? []).includes(pl.planet);
     const color = pl.planet === 'sun' ? c.amber : c.twilight;
     const exact = pt(pl.lon, rTickInner);
     const at = pt(disp[i], rGlyph);

@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
 import { useRouter, type Href } from 'expo-router';
-import { getRevealVariant, type RevealVariant } from '../../lib/experiments';
+import { getRevealVariant, isAccountLocked, type RevealVariant } from '../../lib/experiments';
 import { ShareSheet } from '../../components/share/ShareSheet';
 import Animated, {
   useSharedValue,
@@ -51,7 +51,7 @@ export default function ChartRevealScreen() {
   useEffect(() => { getRevealVariant().then(setVariant).catch(() => setVariant('full')); }, []);
   // Reactive: upgrade.tsx sets isGuest:false → Moon & Rising unlock on this screen
   const isGuest = user?.isGuest === false ? false : (getCurrentUser()?.isAnonymous ?? false);
-  const locked = isGuest && (variant === 'teased' || variant === 'gated');
+  const locked = isAccountLocked(variant, isGuest, user?.paidPremium === true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const opacity = useSharedValue(0);

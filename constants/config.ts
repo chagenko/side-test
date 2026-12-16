@@ -14,6 +14,11 @@ export const config = {
     trialDays: 7,
     annualSavingPercent: 33,
     entitlementId: 'premium',
+    /**
+     * Offer shown next to the 3-day challenge ("or secure Premium now"). Discount TBD:
+     * set the label once the RevenueCat offering 'challenge' exists, e.g. '50% off'.
+     */
+    challengeOffer: { offeringId: 'challenge', discountLabel: null as string | null },
   },
 
   notifications: {

@@ -3,6 +3,7 @@ import { useUserStore } from '../../lib/store/user-store';
 import { needsPrivacyConsent } from '../../lib/privacy';
 import { View } from 'react-native';
 import { GuestSaveNudge } from '../../components/GuestSaveNudge';
+import { AppToast } from '../../components/AppToast';
 import { colors } from '../../constants/colors';
 import { StarIcon } from '../../components/icons/StarIcon';
 import { ChartIcon } from '../../components/icons/ChartIcon';
@@ -66,6 +67,7 @@ export default function TabLayout() {
       />
     </Tabs>
       <GuestSaveNudge />
+      <AppToast />
     </View>
   );
 }

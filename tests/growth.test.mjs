@@ -32,6 +32,7 @@ const X = load('lib/experiments.ts');
 const A = load('lib/analytics-logic.ts');
 const PP = load('lib/premium-pass.ts');
 const N = load('lib/guest-nudge-logic.ts');
+const CH = load('lib/premium-challenge.ts');
 
 const vars = { weekday: 'Thursday', sign: 'Capricorn', headline: 'Slow is smooth today', moonPhase: 'Waxing Crescent', streak: 4 };
 const base = (o = {}) => ({
@@ -191,4 +192,45 @@ test('T02 time on screen: rounded, capped at 30 min, tiny visits ignored', () =>
   assert.equal(A.screenDuration(0, 12_345), 12_300);
   assert.equal(A.screenDuration(0, 5 * 3_600_000), A.MAX_SCREEN_MS);
   assert.equal(A.safeLabel('Save Entry!'), 'save_entry_');
+});
+
+test('P15 evening challenge push on day 1 and 2, then the normal rhythm reminder', () => {
+  const ev = (current, extra = {}) => base({ localHour: 19, challengeActive: true, streak: { current, longest: current, lastDay: '2026-12-16' }, vars: { ...vars, streak: current }, ...extra });
+  const d1 = P.planPush(ev(1), {});
+  assert.equal(d1.kind, 'challenge'); assert.match(d1.title, /(Day 2 of 3|1 of 3)/);
+  assert.equal(P.planPush(ev(2), {}).kind, 'challenge');
+  assert.equal(P.planPush(ev(4), {}).kind, 'streak_risk');
+  assert.equal(P.planPush(ev(2, { challengeActive: false }), {}).kind, 'streak_risk');
+  assert.equal(P.planPush(ev(1, { challengeActive: false }), {}), null);
+});
+
+const u = (o = {}) => ({ uid: 'u', isGuest: false, ...o });
+test('C01 challenge is visible from day 0, counts the live rhythm, resets when broken', () => {
+  assert.equal(CH.challengeView(u(), '2026-12-17').status, 'active');
+  assert.equal(CH.challengeView(u(), '2026-12-17').day, 0);
+  const d1 = CH.challengeView(u({ streak: { current: 1, longest: 1, lastDay: '2026-12-17' } }), '2026-12-17');
+  assert.equal(d1.title, '1 of 3 days done'); assert.match(d1.body, /next 2 days/);
+  const wait = CH.challengeView(u({ streak: { current: 2, longest: 2, lastDay: '2026-12-16' } }), '2026-12-17');
+  assert.equal(wait.title, 'Day 3 of 3 is waiting');
+  assert.equal(CH.challengeView(u({ streak: { current: 2, longest: 2, lastDay: '2026-12-14' } }), '2026-12-17').day, 0);
+});
+test('C02 hidden for paying users and after the Premium day; unlocked while it runs', () => {
+  assert.equal(CH.challengeView(u({ paidPremium: true }), '2026-12-17').status, 'hidden');
+  assert.equal(CH.challengeView(u({ premiumPassUsed: true }), '2026-12-17').status, 'hidden');
+  assert.equal(CH.challengeView(u({ premiumPassUsed: true, premiumPassUntil: Date.now() + 1000 }), '2026-12-17').status, 'unlocked');
+});
+test('C03 guests at 3 of 3 are asked to create an account; progress right after an activity', () => {
+  const g = u({ isGuest: true, streak: { current: 3, longest: 3, lastDay: '2026-12-17' } });
+  assert.equal(CH.challengeView(g, '2026-12-17').status, 'needs_account');
+  const after = CH.viewAfterActivity(u({ streak: { current: 1, longest: 1, lastDay: '2026-12-16' } }), '2026-12-17');
+  assert.equal(after.day, 2); assert.equal(after.doneToday, true);
+  assert.equal(CH.viewAfterActivity(u(), '2026-12-17').title, '1 of 3 days done');
+});
+test('X02 account lock: same rule for every view', () => {
+  assert.equal(X.isAccountLocked('teased', true, false), true);
+  assert.equal(X.isAccountLocked('gated', true, false), true);
+  assert.equal(X.isAccountLocked('full', true, false), false);
+  assert.equal(X.isAccountLocked('teased', false, false), false);
+  assert.equal(X.isAccountLocked('teased', true, true), false);
+  assert.equal(X.isAccountLocked(null, true, false), false);
 });

@@ -64,3 +64,11 @@ test('W07 spread keeps order and handles the 0°/360° wrap', () => {
   const gaps = [((out[1] - out[0]) + 360) % 360, ((out[2] - out[1]) + 360) % 360];
   for (const g of gaps) assert.ok(g >= 9.9 && g < 180, `gap ${g}`);
 });
+
+test('W-L1 account lock: no AC/MC, Moon as empty placeholder, Sun still visible', () => {
+  const p = layoutWheel({ ...base, isPremium: false, hideAngles: true, hiddenPlanets: ['moon'] });
+  assert.ok(!p.some(x => x.k === 'text' && (x.text === 'AC' || x.text === 'MC')));
+  assert.ok(!p.some(x => x.k === 'glyph' && x.glyph === 'planet:moon'));
+  assert.ok(p.some(x => x.k === 'glyph' && x.glyph === 'planet:sun'));
+  assert.ok(!p.some(x => x.k === 'hit' && x.id === 'moon'));
+});

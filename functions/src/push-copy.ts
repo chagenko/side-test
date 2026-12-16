@@ -4,7 +4,7 @@
  * Tone: warm, short, specific. No guilt, no countdown panic, max one emoji (✦/☽).
  */
 export type PushKind =
-  | 'morning' | 'streak_risk' | 'new_moon' | 'full_moon' | 'major_transit' | 'transit_teaser'
+  | 'morning' | 'streak_risk' | 'challenge' | 'new_moon' | 'full_moon' | 'major_transit' | 'transit_teaser'
   | 'weekly_ready' | 'soul_season' | 'pass_ending' | 'guest_save' | 'guest_pass' | 'return_3' | 'return_7';
 
 export interface CopyVars {
@@ -48,6 +48,10 @@ export const COPY: Record<PushKind, Tpl[]> = {
     v => ({ title: `Day ${v.streak + 1} is waiting`, body: 'One check-in keeps your rhythm. It takes ten seconds.' }),
     v => ({ title: 'How was today?', body: `Tap a mood to keep your ${v.streak}-day rhythm going.` }),
     v => ({ title: `${v.streak} days in a row ☽`, body: 'A quick check-in before the day ends?' }),
+  ],
+  challenge: [
+    v => ({ title: `Day ${v.streak + 1} of 3 is waiting ✦`, body: v.streak === 2 ? 'One check-in today unlocks 24 hours of Premium.' : 'Check in today. Day 3 unlocks 24 hours of Premium.' }),
+    v => ({ title: `${v.streak} of 3 done`, body: v.streak === 2 ? 'Tonight is the last step to your free Premium day.' : 'Keep your challenge going with a quick check-in.' }),
   ],
   new_moon: [
     () => ({ title: 'New Moon today ☽', body: 'A fresh cycle starts. Set one intention in your journal.' }),

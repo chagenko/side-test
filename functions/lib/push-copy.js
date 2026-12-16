@@ -31,6 +31,10 @@ exports.COPY = {
         v => ({ title: 'How was today?', body: `Tap a mood to keep your ${v.streak}-day rhythm going.` }),
         v => ({ title: `${v.streak} days in a row ☽`, body: 'A quick check-in before the day ends?' }),
     ],
+    challenge: [
+        v => ({ title: `Day ${v.streak + 1} of 3 is waiting ✦`, body: v.streak === 2 ? 'One check-in today unlocks 24 hours of Premium.' : 'Check in today. Day 3 unlocks 24 hours of Premium.' }),
+        v => ({ title: `${v.streak} of 3 done`, body: v.streak === 2 ? 'Tonight is the last step to your free Premium day.' : 'Keep your challenge going with a quick check-in.' }),
+    ],
     new_moon: [
         () => ({ title: 'New Moon today ☽', body: 'A fresh cycle starts. Set one intention in your journal.' }),
         v => ({ title: `New Moon for ${v.sign}`, body: 'What would you like to grow over the next four weeks?' }),

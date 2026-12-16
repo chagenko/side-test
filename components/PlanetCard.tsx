@@ -49,13 +49,16 @@ interface Props {
   displayName?: string;
   /** Skip the premium lock check (e.g. Rising is always visible). */
   alwaysUnlocked?: boolean;
+  /** Teased reveal for guests: hidden until the chart is saved (free account), not a paywall. */
+  accountLocked?: boolean;
+  onSave?: () => void;
   /** Called when tapping "Unlock with Premium →" on a locked card. */
   onUnlock?: () => void;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function PlanetCard({ position, isPremium, displayName, alwaysUnlocked, onUnlock }: Props) {
+export function PlanetCard({ position, isPremium, displayName, alwaysUnlocked, onUnlock, accountLocked, onSave }: Props) {
   const [expanded, setExpanded] = useState(false);
 
   const label = displayName ?? position.planet;
@@ -68,6 +71,34 @@ export function PlanetCard({ position, isPremium, displayName, alwaysUnlocked, o
   const isSun = labelLower === 'sun';
   const glyph = PLANET_GLYPHS[labelLower] ?? '●';
   const glyphColor = isSun ? colors.amber : getPlanetColor(labelLower);
+
+  // ── Account lock (teased reveal) ─────────────────────────────────────────
+  if (accountLocked) {
+    return (
+      <Pressable
+        onPress={onSave}
+        accessibilityRole="button"
+        accessibilityLabel={`${label} is hidden. Save your chart for free to see it.`}
+        style={{ backgroundColor: colors.cloud, borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.mist, padding: 24, gap: 10, alignItems: 'center' }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <LockIcon size={16} color={colors.fog} />
+          <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 11, color: colors.fog, letterSpacing: 2, textTransform: 'uppercase' }}>
+            {label.toUpperCase()}
+          </Text>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 5 }} accessibilityElementsHidden>
+          {[44, 28, 36].map((w, i) => <View key={i} style={{ width: w, height: 10, borderRadius: 5, backgroundColor: colors.mist }} />)}
+        </View>
+        <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: colors.dusk, lineHeight: 22, textAlign: 'center' }}>
+          Already calculated. Save your chart for free to see it.
+        </Text>
+        <View style={{ backgroundColor: colors.night, borderRadius: 100, paddingVertical: 12, paddingHorizontal: 24, marginTop: 4 }}>
+          <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 14, color: colors.linen }}>Save & reveal →</Text>
+        </View>
+      </Pressable>
+    );
+  }
 
   // ── Locked state ──────────────────────────────────────────────────────────
   if (isLocked) {

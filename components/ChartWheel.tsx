@@ -38,9 +38,11 @@ interface ChartWheelProps {
   size?: number;
   onUnlock?: () => void;
   onPlanetPress?: (planet: string) => void;
+  /** Teased reveal for guests: Moon and the angles stay hidden until the chart is saved. */
+  accountLocked?: boolean;
 }
 
-export function ChartWheel({ chart, isPremium, size, onUnlock, onPlanetPress }: ChartWheelProps) {
+export function ChartWheel({ chart, isPremium, size, onUnlock, onPlanetPress, accountLocked = false }: ChartWheelProps) {
   const { width } = useWindowDimensions();
   const scheme = useResolvedScheme();
   const s = size ?? Math.min(420, width - 32);
@@ -48,16 +50,19 @@ export function ChartWheel({ chart, isPremium, size, onUnlock, onPlanetPress }: 
 
   const prims = useMemo(() => layoutWheel({
     positions: (chart.positions ?? []).map(p => ({ planet: p.planet, sign: p.sign, degree: p.degree })),
-    houses: (chart.houses ?? []).map(h => ({ sign: h.sign, degree: h.degree })),
-    ascendant: { sign: chart.ascendant, degree: chart.ascendantDegree },
-    midheaven: chart.midheaven ? { sign: chart.midheaven, degree: chart.midheavenDegree } : null,
+    houses: accountLocked ? [] : (chart.houses ?? []).map(h => ({ sign: h.sign, degree: h.degree })),
+    // Locked: neutral orientation (0° Aries on the left) so the Rising sign can't be read off the wheel
+    ascendant: accountLocked ? { sign: 'aries', degree: 0 } : { sign: chart.ascendant, degree: chart.ascendantDegree },
+    midheaven: accountLocked ? null : chart.midheaven ? { sign: chart.midheaven, degree: chart.midheavenDegree } : null,
     size: s,
     isPremium,
     palette,
-  }), [chart, isPremium, s, palette]);
+    hiddenPlanets: accountLocked ? ['moon'] : [],
+    hideAngles: accountLocked,
+  }), [chart, isPremium, s, palette, accountLocked]);
 
   return (
-    <View style={{ alignItems: 'center' }} accessibilityLabel={`Natal chart. Rising sign ${chart.ascendant}.`}>
+    <View style={{ alignItems: 'center' }} accessibilityLabel={accountLocked ? 'Natal chart. Moon and Rising are hidden until you save your chart.' : `Natal chart. Rising sign ${chart.ascendant}.`}>
       <Svg width={s} height={s} viewBox={`0 0 ${s} ${s}`}>
         {prims.map((p, i) => {
           switch (p.k) {

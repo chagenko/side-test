@@ -5,6 +5,9 @@ import { useRouter, useLocalSearchParams, type Href } from 'expo-router';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../../lib/firebase/config';
 import { PASS_STREAK } from '../../lib/premium-pass';
+import { challengeView, CHALLENGE_DAYS } from '../../lib/premium-challenge';
+import { useToast } from '../../lib/toast';
+import { localDay } from '../../lib/date';
 import { upgradeGuest } from '../../lib/firebase/auth';
 import { setUserProfile } from '../../lib/firebase/firestore';
 import { useUserStore } from '../../lib/store/user-store';
@@ -36,6 +39,14 @@ export default function UpgradeGuestScreen() {
       track('signup_completed', { method: 'guest_upgrade', from: from ?? 'app' });
       // A guest who already kept a 3-day rhythm gets the Premium day now (server decides)
       httpsCallable(functions, 'claimPremiumPass')({}).catch(() => null);
+      const v = challengeView({ ...(user ?? {}), isGuest: false }, localDay());
+      if (v.status === 'active') {
+        useToast.getState().show(v.day === 0
+          ? { title: 'Your chart is saved ✦', body: 'Now: check in 3 days in a row for 24 hours of Premium.', tone: 'premium' }
+          : v.day >= CHALLENGE_DAYS
+            ? { title: 'Account created ✦', body: 'Your 24 hours of Premium are being unlocked.', tone: 'premium' }
+            : { title: `Account created · ${v.day} of ${CHALLENGE_DAYS} days done`, body: `Come back in the next ${CHALLENGE_DAYS - v.day} days for 24 hours of Premium.`, tone: 'premium' });
+      }
       router.back();
     } catch (e: unknown) {
       const code = (e as { code?: string }).code ?? '';

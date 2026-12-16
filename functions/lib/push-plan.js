@@ -10,14 +10,14 @@ exports.moonPhaseName = moonPhaseName;
 exports.soulPhaseNow = soulPhaseNow;
 const push_copy_1 = require("./push-copy");
 exports.KIND_CATEGORY = {
-    morning: 'daily', streak_risk: 'rituals', return_3: 'rituals', return_7: 'rituals',
+    morning: 'daily', streak_risk: 'rituals', challenge: 'rituals', return_3: 'rituals', return_7: 'rituals',
     new_moon: 'sky', full_moon: 'sky', major_transit: 'sky', transit_teaser: 'sky',
     weekly_ready: 'insights', soul_season: 'insights',
     pass_ending: 'account', guest_save: 'account', guest_pass: 'account',
 };
 /** Deep links (Expo Router paths) — the app only follows paths from this list. */
 exports.KIND_URL = {
-    morning: '/today', streak_risk: '/today', return_3: '/today', return_7: '/journal',
+    morning: '/today', streak_risk: '/today', challenge: '/today', return_3: '/today', return_7: '/journal',
     new_moon: '/journal', full_moon: '/today', major_transit: '/today', transit_teaser: '/today',
     weekly_ready: '/weekly', soul_season: '/chart', pass_ending: '/today',
     guest_save: '/account/upgrade', guest_pass: '/account/upgrade',
@@ -77,7 +77,9 @@ function planPush(inp, s) {
     else {
         const passLeft = (inp.passUntil ?? 0) - inp.now;
         add('pass_ending', passLeft > 0 && passLeft <= 6 * 3600_000, `pass_end:${inp.passUntil}`);
-        add('streak_risk', inp.streak.current >= 2 && inp.streak.lastDay === inp.yesterday, undefined, false);
+        const alive = inp.streak.lastDay === inp.yesterday;
+        add('challenge', !!inp.challengeActive && alive && inp.streak.current >= 1 && inp.streak.current <= 2, undefined, false);
+        add('streak_risk', inp.streak.current >= 2 && alive, undefined, false);
         // evening never carries a second push of the same day unless it protects the rhythm or the Premium day
     }
     for (const c of cands) {

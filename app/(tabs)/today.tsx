@@ -17,6 +17,7 @@ import { TransitExplainModal } from '../../components/TransitExplainModal';
 import { MoodCheckIn } from '../../components/MoodCheckIn';
 import { MoonOrbHero } from '../../components/MoonOrbHero';
 import { PremiumDayBanner } from '../../components/PremiumDayBanner';
+import { PremiumChallengeCard } from '../../components/PremiumChallengeCard';
 import { PremiumTeaserCard } from '../../components/PremiumTeaserCard';
 import { StreakCard } from '../../components/StreakCard';
 import { JournalEntry } from '../../components/JournalEntry';
@@ -225,6 +226,7 @@ export default function TodayScreen() {
           {/* Daily Check-In */}
           {user?.uid && <MoodCheckIn userId={user.uid} />}
           {user?.uid && <StreakCard user={user} />}
+          {user?.uid && <PremiumChallengeCard onOffer={() => setShowPaywall(true)} />}
 
           {/* Reading Card */}
           <ReadingCard

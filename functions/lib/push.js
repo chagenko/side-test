@@ -136,6 +136,7 @@ exports.pushDispatcher = (0, scheduler_1.onSchedule)({ schedule: '0 * * * *', ti
                 daysSinceActive: lastActive ? daysBetween(lastActive, localDay) : 0,
                 lunar, transit, weeklyReady, soulPhase: soul?.phase,
                 passUntil: typeof u.premiumPassUntil === 'number' ? u.premiumPassUntil : undefined,
+                challengeActive: u.isPremium !== true && u.premiumPassUsed !== true,
                 vars: {
                     weekday: WEEKDAYS[weekday] ?? 'today', sign: cap(sign) || 'friend', headline, moonPhase: phaseName,
                     streak: streak.current ?? 0, transit: transit?.label, when: transit ? (transit.daysFromNow === 0 ? 'Today' : 'Tomorrow') : undefined,

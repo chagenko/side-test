@@ -58,6 +58,17 @@ export default function NotificationsScreen() {
           </Text>
         </View>
 
+        {/* The 3-day challenge — announced up front, never a silent surprise */}
+        <View style={{ backgroundColor: colors.cloud, borderRadius: 16, padding: 16, gap: 6, borderWidth: 1, borderColor: colors.mist }}>
+          <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 11, color: colors.amber, letterSpacing: 2, textTransform: 'uppercase' }}>Your first challenge</Text>
+          <Text style={{ fontFamily: 'Inter-Medium', fontSize: 15, color: colors.night, lineHeight: 22 }}>
+            Check in 3 days in a row and get 24 hours of Premium for free.
+          </Text>
+          <Text style={{ fontFamily: 'Inter-Regular', fontSize: 13, color: colors.dusk, lineHeight: 19 }}>
+            A gentle reminder in the evening helps you not miss a day.
+          </Text>
+        </View>
+
         {/* Notification preview card */}
         <View style={{
           backgroundColor: colors.cloud,

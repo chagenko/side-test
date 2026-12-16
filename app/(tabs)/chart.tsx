@@ -19,6 +19,8 @@ import {
 import { LockIcon } from '../../components/icons/LockIcon';
 import { SoulSeasonCard } from '../../components/SoulSeasonCard';
 import { ShareSheet } from '../../components/share/ShareSheet';
+import { useAccountLock } from '../../lib/account-lock';
+import { useRouter, type Href } from 'expo-router';
 import { trackTap } from '../../lib/analytics';
 import type { NatalChart, PlanetPosition, AspectType } from '../../types';
 
@@ -81,11 +83,24 @@ const ASPECT_SYMBOLS: Record<AspectType, string> = {
 
 // ── Main screen ───────────────────────────────────────────────────────────────
 
+/** Blurred placeholder for values hidden by the account lock (never contains the real value). */
+function HiddenValue() {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} accessible accessibilityLabel="Hidden until you save your chart">
+      {[26, 16, 20].map((w, i) => <View key={i} style={{ width: w, height: 8, borderRadius: 4, backgroundColor: colors.mist }} />)}
+      <LockIcon size={13} color={colors.fog} />
+    </View>
+  );
+}
+
 export default function ChartScreen() {
   const { user, isLoaded } = useUserStore();
   const [chart, setChart] = useState<NatalChart | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [shareOpen, setShareOpen] = useState(false);
+  const { locked: accountLocked } = useAccountLock();
+  const router = useRouter();
+  const saveChart = () => { trackTap('chart', 'account_lock', 'save'); router.push('/account/upgrade?from=chart' as Href); };
   const [isRecalculating, setIsRecalculating] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
   const [chartMissing, setChartMissing] = useState(false); // doc doesn't exist vs load error
@@ -273,7 +288,7 @@ export default function ChartScreen() {
   const bigThreeText = getBigThreeInterpretation(sunSign, moonSign, chart.ascendant);
   // Without a birth time the ascendant is a noon placeholder — never present it as fact
   const risingKnown = !!user?.birthTime;
-  const risingLabel = risingKnown ? `${capitalize(chart.ascendant)} Rising` : 'Rising unknown';
+  const risingLabel = accountLocked ? 'Rising hidden' : risingKnown ? `${capitalize(chart.ascendant)} Rising` : 'Rising unknown';
 
   // Aspects (premium content)
   const aspects = calcAspects(allPositions);
@@ -311,12 +326,13 @@ export default function ChartScreen() {
           visible={shareOpen}
           onClose={() => setShareOpen(false)}
           source="chart"
-          card={{ kind: 'bigthree', sun: capitalize(sunSign), moon: capitalize(moonSign), rising: risingKnown ? capitalize(chart.ascendant) : '' }}
+          card={{ kind: 'bigthree', sun: capitalize(sunSign), moon: accountLocked ? '' : capitalize(moonSign), rising: risingKnown && !accountLocked ? capitalize(chart.ascendant) : '' }}
         />
 
         {/* Chart Wheel */}
         <ChartWheel
           chart={chart}
+          accountLocked={accountLocked}
           isPremium={isPremium}
           onUnlock={() => setShowPaywall(true)}
         />
@@ -336,9 +352,11 @@ export default function ChartScreen() {
                 <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 11, color: colors.fog, letterSpacing: 2, textTransform: 'uppercase' }}>
                   {planet}
                 </Text>
-                <Text style={{ fontFamily: 'CormorantGaramond-Medium', fontSize: 16, color: colors.night }}>
-                  {capitalize(pos.sign)}
-                </Text>
+                {planet === 'moon' && accountLocked ? <HiddenValue /> : (
+                  <Text style={{ fontFamily: 'CormorantGaramond-Medium', fontSize: 16, color: colors.night }}>
+                    {capitalize(pos.sign)}
+                  </Text>
+                )}
               </View>
             );
           })}
@@ -346,21 +364,36 @@ export default function ChartScreen() {
             <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 11, color: colors.fog, letterSpacing: 2, textTransform: 'uppercase' }}>
               Rising
             </Text>
-            <Text style={{ fontFamily: 'CormorantGaramond-Medium', fontSize: 16, color: colors.night }}>
-              {capitalize(chart.ascendant)}
-            </Text>
+            {accountLocked ? <HiddenValue /> : (
+              <Text style={{ fontFamily: 'CormorantGaramond-Medium', fontSize: 16, color: colors.night }}>
+                {risingKnown ? capitalize(chart.ascendant) : 'Unknown'}
+              </Text>
+            )}
           </View>
+          {accountLocked && (
+            <Pressable onPress={saveChart} accessibilityRole="button" style={({ pressed }) => ({ marginTop: 6, alignSelf: 'flex-start', opacity: pressed ? 0.7 : 1 })}>
+              <Text style={{ fontFamily: 'Inter-Medium', fontSize: 14, color: colors.twilight }}>Save your chart for free to see Moon and Rising →</Text>
+            </Pressable>
+          )}
         </View>
 
         {/* ── YOUR BIG THREE ── */}
         <SectionDivider label="Your Big Three" />
         <View style={{ backgroundColor: colors.cloud, borderRadius: 12, padding: 20, gap: 10 }}>
           <Text style={{ fontFamily: 'CormorantGaramond-Medium', fontSize: 20, color: colors.night, lineHeight: 26 }}>
-            {capitalize(sunSign)} Sun · {capitalize(moonSign)} Moon · {risingLabel}
+            {capitalize(sunSign)} Sun · {accountLocked ? 'Moon hidden' : `${capitalize(moonSign)} Moon`} · {risingLabel}
           </Text>
           <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.dusk, lineHeight: 24 }}>
-            {bigThreeText}
+            {accountLocked
+              ? 'Your Big Three are your Sun, Moon and Rising together: who you are, what you need, how you meet the world. Two of them are waiting for you.'
+              : bigThreeText}
           </Text>
+          {accountLocked && (
+            <Pressable onPress={saveChart} accessibilityRole="button"
+              style={({ pressed }) => ({ alignSelf: 'flex-start', marginTop: 4, backgroundColor: colors.night, borderRadius: 100, paddingVertical: 11, paddingHorizontal: 20, opacity: pressed ? 0.85 : 1 })}>
+              <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 14, color: colors.linen }}>Save & reveal my Big Three</Text>
+            </Pressable>
+          )}
         </View>
 
         {/* ── PLANETS ── */}
@@ -372,6 +405,8 @@ export default function ChartScreen() {
           isPremium={isPremium}
           displayName="Rising"
           alwaysUnlocked
+          accountLocked={accountLocked}
+          onSave={saveChart}
         />
 
         {/* Sun + Moon (free and premium) */}
@@ -381,6 +416,8 @@ export default function ChartScreen() {
             position={pos}
             isPremium={isPremium}
             onUnlock={() => setShowPaywall(true)}
+            accountLocked={accountLocked && pos.planet === 'moon'}
+            onSave={saveChart}
           />
         ))}
 

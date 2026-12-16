@@ -47,3 +47,12 @@ export async function getRevealVariant(): Promise<RevealVariant> {
   setSuperProperties({ reveal_variant: cached });
   return cached;
 }
+
+/**
+ * One rule for every view (reveal, chart tab, wheel, share): in the teased/gated variants a guest
+ * sees the Sun only; Moon and Rising unlock with a free account. Paying users are never locked.
+ */
+export function isAccountLocked(variant: RevealVariant | null, isGuest: boolean, paidPremium: boolean): boolean {
+  if (!isGuest || paidPremium) return false;
+  return variant === 'teased' || variant === 'gated';
+}
