@@ -23,6 +23,7 @@ export type AnalyticsEvent =
   | 'transit_opened'
   | 'paywall_viewed'
   | 'trial_started'
+  | 'purchase_completed'   // { tier }
   // Usage: screens, time, taps
   | 'session_started'
   | 'screen_viewed'

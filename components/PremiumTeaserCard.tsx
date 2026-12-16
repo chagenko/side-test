@@ -92,7 +92,7 @@ function Preview({ kind }: { kind: TeaserPreview }) {
 }
 
 export function PremiumTeaserCard({ label, title, body, chip, preview = 'none', cta, onPress }: Props) {
-  const ctaText = cta ?? `Unlock — Try ${config.subscription.trialDays} Days Free →`;
+  const ctaText = cta ?? 'Unlock Premium →';
   return (
     <Pressable
       onPress={() => { track('teaser_tapped', { teaser: label.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 40) }); onPress(); }}

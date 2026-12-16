@@ -234,3 +234,14 @@ test('X02 account lock: same rule for every view', () => {
   assert.equal(X.isAccountLocked('teased', true, true), false);
   assert.equal(X.isAccountLocked(null, true, false), false);
 });
+
+const CT = require('../functions/lib/contact.js');
+test('K01 contact form: valid messages pass, spam and junk are rejected', () => {
+  const ok = CT.validateContact({ email: ' Mara@Example.com ', topic: 'privacy', message: 'Please delete my account data.' });
+  assert.equal(ok.ok, true); assert.equal(ok.value.email, 'mara@example.com'); assert.equal(ok.value.topic, 'privacy');
+  assert.equal(CT.validateContact({ email: 'a@b.de', topic: 'x', message: 'Hello there, quick question' }).value.topic, 'other');
+  assert.equal(CT.validateContact({ email: 'nope', message: 'Hello there, quick question' }).error, 'email');
+  assert.equal(CT.validateContact({ email: 'a@b.de', message: 'hi' }).error, 'short');
+  assert.equal(CT.validateContact({ email: 'a@b.de', message: 'x'.repeat(3001) }).error, 'long');
+  assert.equal(CT.validateContact({ email: 'a@b.de', message: 'Hello there friend', website: 'http://spam' }).error, 'spam');
+});

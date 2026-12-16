@@ -1,4 +1,4 @@
-import { ScrollView, View, Text, Pressable, Switch, Alert, Platform } from 'react-native';
+import { ScrollView, View, Text, Pressable, Switch, Alert, Platform, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useState } from 'react';
 import { useRouter, type Href } from 'expo-router';
@@ -137,7 +137,7 @@ export default function SettingsScreen() {
               Personalized readings · Full chart · Weekly deep dives · Transit alerts
             </Text>
             <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: 'rgba(255,255,255,0.75)', marginTop: 4 }}>
-              {config.subscription.currencySymbol}{config.subscription.monthlyPrice}/mo · {config.subscription.trialDays}-day free trial
+              From {config.subscription.currencySymbol}{(config.subscription.annualPrice / 12).toFixed(2)}/month with the yearly plan · cancel anytime
             </Text>
           </Pressable>
         )}
@@ -267,13 +267,32 @@ export default function SettingsScreen() {
           <DevTools user={user} updateUser={updateUser} />
         )}
 
-        {/* Legal */}
+        {/* Help & legal */}
+        <View>
+          <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 11, color: colors.fog, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 12 }}>
+            Help & legal
+          </Text>
+          <View style={{ backgroundColor: colors.cloud, borderRadius: 12, overflow: 'hidden' }}>
+            {[
+              { label: 'Contact us', onPress: () => router.push('/contact' as Href) },
+              { label: 'Privacy Policy', onPress: () => Linking.openURL(config.app.privacyUrl) },
+              { label: 'Terms of Use', onPress: () => Linking.openURL(config.app.termsUrl) },
+              { label: 'Imprint', onPress: () => Linking.openURL(config.app.imprintUrl) },
+            ].map((row, i) => (
+              <View key={row.label}>
+                {i > 0 && <View style={{ height: 1, backgroundColor: colors.mist, marginHorizontal: 16 }} />}
+                <Pressable onPress={row.onPress} accessibilityRole="link" style={({ pressed }) => ({ padding: 16, flexDirection: 'row', justifyContent: 'space-between', opacity: pressed ? 0.7 : 1 })}>
+                  <Text style={{ fontFamily: 'Inter-Medium', fontSize: 15, color: colors.night }}>{row.label}</Text>
+                  <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: colors.fog }}>→</Text>
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        </View>
+
         <View style={{ alignItems: 'center', gap: 4 }}>
           <Text style={{ fontFamily: 'Inter-Regular', fontSize: 12, color: colors.fog }}>
             Siderea · Version {config.app.version}
-          </Text>
-          <Text style={{ fontFamily: 'Inter-Regular', fontSize: 12, color: colors.fog }}>
-            {config.app.privacyUrl}
           </Text>
         </View>
       </ScrollView>

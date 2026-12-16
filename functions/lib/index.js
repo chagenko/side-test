@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.generateWeeklyReadingCallable = exports.generateWeeklyReadings = exports.generateReading = exports.refreshSoulSeason = exports.calculateChart = exports.searchPlaces = exports.onJournalCreated = exports.onCheckinWritten = exports.devSetPremium = exports.revenuecatWebhook = exports.explainTransit = exports.deleteUser = exports.claimPremiumPass = exports.pushDispatcher = exports.personalReadings = exports.userTransits = exports.genericHoroscopes = exports.dailyEphemeris = void 0;
+exports.generateWeeklyReadingCallable = exports.generateWeeklyReadings = exports.generateReading = exports.refreshSoulSeason = exports.calculateChart = exports.searchPlaces = exports.onJournalCreated = exports.onCheckinWritten = exports.devSetPremium = exports.revenuecatWebhook = exports.explainTransit = exports.deleteUser = exports.claimPremiumPass = exports.contactCleanup = exports.submitContact = exports.pushDispatcher = exports.personalReadings = exports.userTransits = exports.genericHoroscopes = exports.dailyEphemeris = void 0;
 require("./global-options"); // must stay first
 var daily_ephemeris_1 = require("./daily-ephemeris");
 Object.defineProperty(exports, "dailyEphemeris", { enumerable: true, get: function () { return daily_ephemeris_1.dailyEphemeris; } });
@@ -12,6 +12,9 @@ var personal_readings_1 = require("./personal-readings");
 Object.defineProperty(exports, "personalReadings", { enumerable: true, get: function () { return personal_readings_1.personalReadings; } });
 var push_1 = require("./push");
 Object.defineProperty(exports, "pushDispatcher", { enumerable: true, get: function () { return push_1.pushDispatcher; } });
+var contact_1 = require("./contact");
+Object.defineProperty(exports, "submitContact", { enumerable: true, get: function () { return contact_1.submitContact; } });
+Object.defineProperty(exports, "contactCleanup", { enumerable: true, get: function () { return contact_1.contactCleanup; } });
 var premium_1 = require("./premium");
 Object.defineProperty(exports, "claimPremiumPass", { enumerable: true, get: function () { return premium_1.claimPremiumPass; } });
 var delete_user_1 = require("./delete-user");

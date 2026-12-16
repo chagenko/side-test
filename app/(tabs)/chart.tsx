@@ -454,7 +454,7 @@ export default function ChartScreen() {
               </Text>
               <View style={{ backgroundColor: 'white', borderRadius: 100, paddingVertical: 12, paddingHorizontal: 28, marginTop: 8 }}>
                 <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 15, color: brand.night }}>
-                  Unlock — Try 7 Days Free →
+                  Unlock Premium →
                 </Text>
               </View>
             </LinearGradient>

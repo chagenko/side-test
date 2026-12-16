@@ -5,14 +5,19 @@ export const config = {
     supportEmail: 'hello@siderea.app',
     privacyUrl: 'https://siderea.app/privacy',
     termsUrl: 'https://siderea.app/terms',
+    contactUrl: 'https://siderea.app/contact',
+    imprintUrl: 'https://siderea.app/imprint',
   },
 
   subscription: {
-    monthlyPrice: 4.99,
-    annualPrice: 39.99,
+    // Display fallbacks only — the paywall shows the store's localized price when available.
+    weeklyPrice: 4.99,
+    monthlyPrice: 9.99,
+    annualPrice: 49.99,
+    lifetimePrice: 149,
+    showLifetime: false,        // later, not on the main paywall at launch
     currencySymbol: '€',
-    trialDays: 7,
-    annualSavingPercent: 33,
+    trialDays: 0,               // no free trial at launch (24 h Premium day via the 3-day challenge instead)
     entitlementId: 'premium',
     /**
      * Offer shown next to the 3-day challenge ("or secure Premium now"). Discount TBD:

@@ -64,7 +64,7 @@ export function PremiumNudgeSheet({ visible, onOpenPaywall, onDismiss }: Props) 
               })}
             >
               <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 16, color: colors.linen }}>
-                Try 7 Days Free
+                See Premium
               </Text>
             </Pressable>
 

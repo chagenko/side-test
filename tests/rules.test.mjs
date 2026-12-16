@@ -167,3 +167,8 @@ test('R34 push preferences: valid hour and prefs allowed, out-of-range hour deni
   await assertFails(updateDoc(doc(alice(), 'users/alice'), { pushHour: 3 }));
   await assertFails(updateDoc(doc(alice(), 'users/alice'), { pushHour: '8' }));
 });
+test('R35 contact messages are server-only (no client read or write)', async () => {
+  await assertFails(setDoc(doc(alice(), 'contactMessages/m1'), { email: 'a@b.de', message: 'hello world' }));
+  await assertFails(getDoc(doc(alice(), 'contactMessages/m1')));
+  await assertFails(setDoc(doc(anon(), 'contactMessages/m2'), { email: 'a@b.de', message: 'hello world' }));
+});

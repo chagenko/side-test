@@ -1,5 +1,5 @@
 import { track } from '../lib/analytics';
-import { View, Text, Pressable, Modal, ScrollView } from 'react-native';
+import { View, Text, Pressable, Modal, ScrollView, Linking } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState, useEffect } from 'react';
 import { colors, gradients } from '../constants/colors';
@@ -17,7 +17,7 @@ interface Props {
   onClose: () => void;
 }
 
-type PricingTier = 'annual' | 'monthly';
+type PricingTier = 'annual' | 'monthly' | 'weekly' | 'lifetime';
 
 const FEATURES = [
   'Personalized readings from your natal chart',
@@ -42,16 +42,18 @@ export function PaywallModal({ visible, onClose }: Props) {
       .catch(() => setOfferings([]));
   }, [visible]);
 
+  function packageFor(tier: PricingTier): PurchasesPackage | null {
+    const id = (p: PurchasesPackage) => p.product.identifier.toLowerCase();
+    const match: Record<PricingTier, (p: PurchasesPackage) => boolean> = {
+      annual:   p => p.packageType === 'ANNUAL' || id(p).includes('annual') || id(p).includes('yearly'),
+      monthly:  p => p.packageType === 'MONTHLY' || id(p).includes('monthly'),
+      weekly:   p => p.packageType === 'WEEKLY' || id(p).includes('weekly'),
+      lifetime: p => p.packageType === 'LIFETIME' || id(p).includes('lifetime'),
+    };
+    return offerings.find(match[tier]) ?? null;
+  }
   function getSelectedPackage(): PurchasesPackage | null {
-    if (offerings.length === 0) return null;
-    // Match by product identifier convention: annual vs monthly
-    const isAnnual = (pkg: PurchasesPackage) =>
-      pkg.packageType === 'ANNUAL' ||
-      pkg.product.identifier.toLowerCase().includes('annual') ||
-      pkg.product.identifier.toLowerCase().includes('yearly');
-    return selectedTier === 'annual'
-      ? offerings.find(isAnnual) ?? offerings[0]
-      : offerings.find(p => !isAnnual(p)) ?? offerings[0];
+    return packageFor(selectedTier);
   }
 
   async function handlePurchase() {
@@ -61,7 +63,7 @@ export function PaywallModal({ visible, onClose }: Props) {
     try {
       const success = await purchasePackage(pkg);
       if (success) {
-        track('trial_started', { tier: selectedTier });
+        track('purchase_completed', { tier: selectedTier });
         updateUser({ isPremium: true });
         onClose();
       }
@@ -75,7 +77,7 @@ export function PaywallModal({ visible, onClose }: Props) {
     setIsLoading(true);
     try {
       await httpsCallable(functions, 'devSetPremium')({ isPremium: true });
-      track('trial_started', { tier: selectedTier, simulated: true });
+      track('purchase_completed', { tier: selectedTier, simulated: true });
       updateUser({ isPremium: true });
       onClose();
     } catch { /* not a test account */ } finally {
@@ -96,24 +98,18 @@ export function PaywallModal({ visible, onClose }: Props) {
     }
   }
 
+  const sub = config.subscription;
+  const cur = sub.currencySymbol;
+  const saving = Math.round((1 - sub.annualPrice / (sub.monthlyPrice * 12)) * 100);
+  const storePrice = (tier: PricingTier, fallback: string) => packageFor(tier)?.product.priceString ?? fallback;
   const TIERS: { tier: PricingTier; label: string; price: string; subLabel: string; recommended: boolean }[] = [
-    {
-      tier: 'annual',
-      label: 'Annual',
-      price: `${config.subscription.currencySymbol}${config.subscription.annualPrice}/year`,
-      subLabel: `Save ${config.subscription.annualSavingPercent}%`,
-      recommended: true,
-    },
-    {
-      tier: 'monthly',
-      label: 'Monthly',
-      price: `${config.subscription.currencySymbol}${config.subscription.monthlyPrice}/month`,
-      subLabel: 'Billed monthly',
-      recommended: false,
-    },
+    { tier: 'annual',  label: 'Yearly',  price: `${storePrice('annual', `${cur}${sub.annualPrice}`)}/year`,  subLabel: `${cur}${(sub.annualPrice / 12).toFixed(2)}/month · save ${saving}%`, recommended: true },
+    { tier: 'monthly', label: 'Monthly', price: `${storePrice('monthly', `${cur}${sub.monthlyPrice}`)}/month`, subLabel: 'Billed monthly', recommended: false },
+    { tier: 'weekly',  label: 'Weekly',  price: `${storePrice('weekly', `${cur}${sub.weeklyPrice}`)}/week`,   subLabel: 'Billed weekly', recommended: false },
+    ...(sub.showLifetime ? [{ tier: 'lifetime' as const, label: 'Lifetime', price: storePrice('lifetime', `${cur}${sub.lifetimePrice}`), subLabel: 'One payment, no renewal', recommended: false }] : []),
   ];
 
-  const canPurchase = offerings.length > 0;
+  const canPurchase = !!packageFor(selectedTier);
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
@@ -127,7 +123,7 @@ export function PaywallModal({ visible, onClose }: Props) {
             Astrology that{'\n'}knows you.
           </Text>
           <Text style={{ fontFamily: 'Inter-Regular', fontSize: 15, color: 'rgba(255,255,255,0.85)', textAlign: 'center' }}>
-            {config.subscription.trialDays} days free, then {config.subscription.currencySymbol}{config.subscription.monthlyPrice}/month
+            Yearly, monthly or weekly. Cancel anytime.
           </Text>
         </LinearGradient>
 
@@ -220,7 +216,7 @@ export function PaywallModal({ visible, onClose }: Props) {
             })}
           >
             <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 16, color: canPurchase ? 'white' : colors.fog }}>
-              {isLoading ? 'Processing…' : `Start ${config.subscription.trialDays}-Day Free Trial`}
+              {isLoading ? 'Processing…' : 'Continue'}
             </Text>
           </Pressable>
 
@@ -246,9 +242,18 @@ export function PaywallModal({ visible, onClose }: Props) {
           </Pressable>
 
           <Text style={{ fontFamily: 'Inter-Regular', fontSize: 11, color: colors.fog, textAlign: 'center', lineHeight: 18 }}>
-            Cancel anytime. Subscriptions auto-renew unless cancelled 24h before the end of the current period.
-            Managed by your App Store / Google Play account.
+            {selectedTier === 'lifetime'
+              ? 'One-time purchase. No subscription, no renewal.'
+              : `${TIERS.find(t => t.tier === selectedTier)?.price ?? ''}, renews automatically unless cancelled at least 24 hours before the end of the period. Cancel anytime in your App Store / Google Play account.`}
           </Text>
+          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 18 }}>
+            <Pressable onPress={() => Linking.openURL(config.app.termsUrl)} accessibilityRole="link">
+              <Text style={{ fontFamily: 'Inter-Regular', fontSize: 12, color: colors.fog, textDecorationLine: 'underline' }}>Terms of Use</Text>
+            </Pressable>
+            <Pressable onPress={() => Linking.openURL(config.app.privacyUrl)} accessibilityRole="link">
+              <Text style={{ fontFamily: 'Inter-Regular', fontSize: 12, color: colors.fog, textDecorationLine: 'underline' }}>Privacy Policy</Text>
+            </Pressable>
+          </View>
         </View>
       </ScrollView>
     </Modal>

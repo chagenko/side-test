@@ -4,6 +4,7 @@ export { genericHoroscopes }                                         from './gen
 export { userTransits }                                              from './user-transits';
 export { personalReadings }                                          from './personal-readings';
 export { pushDispatcher }                                            from './push';
+export { submitContact, contactCleanup }                              from './contact';
 export { claimPremiumPass }                                          from './premium';
 export { deleteUser }                                                from './delete-user';
 export { explainTransit }                                            from './explain-transit';
