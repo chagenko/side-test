@@ -10,6 +10,6 @@ export { revenuecatWebhook }                                         from './rev
 export { devSetPremium }                                             from './dev-premium';
 export { onCheckinWritten, onJournalCreated }                         from './rituals';
 // callAI (open prompt proxy) removed on purpose — see explain-transit.ts
-export { calculateChart }                                            from './calculate-chart';
+export { calculateChart, refreshSoulSeason }                         from './calculate-chart';
 export { generateReading }                                           from './generate-reading';
 export { generateWeeklyReadings, generateWeeklyReadingCallable }     from './generate-weekly-reading';

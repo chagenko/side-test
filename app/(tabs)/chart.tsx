@@ -6,6 +6,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import { useUserStore } from '../../lib/store/user-store';
 import { getNatalChart } from '../../lib/firebase/firestore';
+import { cacheGet, cacheSet } from '../../lib/offline-cache';
 import { functions } from '../../lib/firebase/config';
 import { ChartWheel } from '../../components/ChartWheel';
 import { PlanetCard } from '../../components/PlanetCard';
@@ -16,6 +17,7 @@ import {
   getAspectDescription,
 } from '../../constants/interpretations';
 import { LockIcon } from '../../components/icons/LockIcon';
+import { SoulSeasonCard } from '../../components/SoulSeasonCard';
 import type { NatalChart, PlanetPosition, AspectType } from '../../types';
 
 // ── Aspect calculation (shared with ChartWheel) ───────────────────────────────
@@ -89,18 +91,17 @@ export default function ChartScreen() {
 
   const loadChart = useCallback(async () => {
     if (!user?.uid) {
-      console.log('[ChartScreen] loadChart: no user uid, bailing');
       setIsLoading(false);
       return;
     }
-
-    console.log('[ChartScreen] loadChart: start for uid', user.uid);
     setIsLoading(true);
     setTimedOut(false);
     setChartMissing(false);
+    const cacheKey = `chart:${user.uid}`;
+    const cachedChart = await cacheGet<NatalChart>(cacheKey);
+    if (cachedChart) setChart(cachedChart);   // instant + offline
 
     const timeout = setTimeout(() => {
-      console.warn('[ChartScreen] loadChart: timed out after 10s');
       setTimedOut(true);
       setIsLoading(false);
     }, 10_000);
@@ -108,7 +109,6 @@ export default function ChartScreen() {
     try {
       const data = await getNatalChart(user.uid);
       clearTimeout(timeout);
-      console.log('[ChartScreen] loadChart: getNatalChart returned', data ? 'chart object' : 'null');
 
       if (data === null) {
         // Distinguish: doc missing vs bad format — both return null from getNatalChart
@@ -116,19 +116,16 @@ export default function ChartScreen() {
         setChartMissing(true);
         setChart(null);
       } else {
-        console.log('[ChartScreen] loadChart: positions count:', data.positions?.length);
-        console.log('[ChartScreen] loadChart: ascendant:', data.ascendant, 'houses:', data.houses?.length);
         setChart(data);
         setChartMissing(false);
+        cacheSet(cacheKey, data);
       }
-    } catch (err) {
+    } catch {
       clearTimeout(timeout);
-      console.error('[ChartScreen] loadChart: unexpected error:', err);
-      setChart(null);
+      if (!cachedChart) setChart(null);
     } finally {
       clearTimeout(timeout);
       setIsLoading(false);
-      console.log('[ChartScreen] loadChart: done, isLoading → false');
     }
   }, [user?.uid]);
 
@@ -301,6 +298,11 @@ export default function ChartScreen() {
           isPremium={isPremium}
           onUnlock={() => setShowPaywall(true)}
         />
+
+        {/* Soul Season — free for everyone, shareable hook */}
+        <View style={{ marginTop: 20 }}>
+          <SoulSeasonCard user={user} />
+        </View>
 
         {/* Sun / Moon / Rising Summary pill row */}
         <View style={{ backgroundColor: colors.cloud, borderRadius: 12, padding: 16, gap: 8 }}>

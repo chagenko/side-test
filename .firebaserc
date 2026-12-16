@@ -1,5 +1,6 @@
 {
   "projects": {
-    "default": "side-test-2d4c4"
+    "default": "side-test-2d4c4",
+    "staging": "siderea-staging"
   }
 }

@@ -1,4 +1,6 @@
-import { Tabs } from 'expo-router';
+import { Tabs, Redirect, type Href } from 'expo-router';
+import { useUserStore } from '../../lib/store/user-store';
+import { needsPrivacyConsent } from '../../lib/privacy';
 import { colors } from '../../constants/colors';
 import { StarIcon } from '../../components/icons/StarIcon';
 import { ChartIcon } from '../../components/icons/ChartIcon';
@@ -6,6 +8,11 @@ import { JournalIcon } from '../../components/icons/JournalIcon';
 import { SettingsIcon } from '../../components/icons/SettingsIcon';
 
 export default function TabLayout() {
+  const { user, isLoaded } = useUserStore();
+  // Users from before the privacy screen (or after a text change) decide once, then never again
+  if (isLoaded && user?.uid && user.onboardingComplete && needsPrivacyConsent(user)) {
+    return <Redirect href={'/onboarding/privacy?mode=update' as Href} />;
+  }
   return (
     <Tabs
       screenOptions={{

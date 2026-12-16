@@ -82,6 +82,10 @@ export default function ChartRevealScreen() {
           referralCode:  user.referralCode,
           sunSign:       getSunSign(user.birthDate ?? '') as any,
           createdAt:     new Date().toISOString(),
+          // Privacy choices from app/onboarding/privacy.tsx — the only place we ask
+          privacyConsent:    user.privacyConsent,
+          analyticsOptOut:   !(user.privacyConsent?.analytics ?? false),
+          healthDataConsent: user.privacyConsent?.moodData ? { version: 1, at: user.privacyConsent.at } : null,
         });
 
         updateUser({ uid: firebaseUser.uid });

@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const env = Object.fromEntries(fs.readFileSync(path.join(here, '..', '.env'), 'utf8').split('\n')
+const env = Object.fromEntries(fs.readFileSync(path.join(here, '..', process.env.E2E_ENV || '.env'), 'utf8').split('\n')
   .filter((l) => l.includes('=') && !l.trim().startsWith('#'))
   .map((l) => [l.slice(0, l.indexOf('=')).trim(), l.slice(l.indexOf('=') + 1).trim()]));
 const KEY = env.EXPO_PUBLIC_FIREBASE_API_KEY, PROJECT = env.EXPO_PUBLIC_FIREBASE_PROJECT_ID;

@@ -7,6 +7,9 @@ import { config } from '../constants/config';
 import { CheckIcon } from './icons/CheckIcon';
 import { getOfferings, purchasePackage, restorePurchases } from '../lib/payments/revenuecat';
 import { useUserStore } from '../lib/store/user-store';
+import { isSandbox } from '../lib/env';
+import { httpsCallable } from 'firebase/functions';
+import { functions } from '../lib/firebase/config';
 import type { PurchasesPackage } from 'react-native-purchases';
 
 interface Props {
@@ -63,6 +66,19 @@ export function PaywallModal({ visible, onClose }: Props) {
         onClose();
       }
     } finally {
+      setIsLoading(false);
+    }
+  }
+
+  /** Sandbox only: the server grants premium for @test.siderea.app accounts in the staging project. */
+  async function handleSimulatePurchase() {
+    setIsLoading(true);
+    try {
+      await httpsCallable(functions, 'devSetPremium')({ isPremium: true });
+      track('trial_started', { tier: selectedTier, simulated: true });
+      updateUser({ isPremium: true });
+      onClose();
+    } catch { /* not a test account */ } finally {
       setIsLoading(false);
     }
   }
@@ -208,6 +224,11 @@ export function PaywallModal({ visible, onClose }: Props) {
             </Text>
           </Pressable>
 
+          {isSandbox && (
+            <Pressable onPress={handleSimulatePurchase} accessibilityRole="button" style={{ paddingVertical: 12, alignItems: 'center', borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.twilight, borderRadius: 100, marginBottom: 8 }}>
+              <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 14, color: colors.twilight }}>Simulate purchase (sandbox)</Text>
+            </Pressable>
+          )}
           <Pressable
             onPress={handleRestore}
             disabled={isLoading}

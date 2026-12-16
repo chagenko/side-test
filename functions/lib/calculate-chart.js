@@ -1,14 +1,24 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.calculateChart = void 0;
+exports.refreshSoulSeason = exports.calculateChart = void 0;
+exports.sweLonAt = sweLonAt;
+exports.localToUtcHour = localToUtcHour;
 const admin = require("firebase-admin");
 const https_1 = require("firebase-functions/v2/https");
 const ai_guard_1 = require("./ai-guard");
+const soul_season_1 = require("./soul-season");
 if (!admin.apps.length)
     admin.initializeApp();
 const db = admin.firestore();
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const swe = require('swisseph');
+/** Sun + Moon ecliptic longitude at a Julian day (UT). */
+function sweLonAt(jdUt) {
+    return {
+        sun: swe.swe_calc_ut(jdUt, 0, swe.SEFLG_SPEED).longitude ?? 0,
+        moon: swe.swe_calc_ut(jdUt, 1, swe.SEFLG_SPEED).longitude ?? 0,
+    };
+}
 const PLANETS = [
     { name: 'sun', id: 0 },
     { name: 'moon', id: 1 },
@@ -195,6 +205,7 @@ exports.calculateChart = (0, https_1.onCall)({ region: 'europe-west1', enforceAp
         moonSign: rawLongitudes['moon'] != null ? toSign(rawLongitudes['moon']).sign : null,
         risingSign: ascendant,
         chartReady: true,
+        soulSeason: (0, soul_season_1.soulAnchor)(sweLonAt, jd, Date.now(), !!birthTime),
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     });
     return {
@@ -202,5 +213,27 @@ exports.calculateChart = (0, https_1.onCall)({ region: 'europe-west1', enforceAp
         moonSign: rawLongitudes['moon'] != null ? toSign(rawLongitudes['moon']).sign : null,
         risingSign: ascendant,
     };
+});
+/**
+ * Callable for existing users without a Soul Season (computed from stored birth data).
+ * Same quota bucket as calculateChart.
+ */
+exports.refreshSoulSeason = (0, https_1.onCall)({ region: 'europe-west1' }, async (request) => {
+    if (!request.auth)
+        throw new https_1.HttpsError('unauthenticated', 'Authentication required');
+    const snap = await db.doc(`users/${request.auth.uid}`).get();
+    const birthDate = snap.get('birthDate');
+    const birthTime = snap.get('birthTime');
+    const tz = snap.get('birthTimezone');
+    if (!birthDate || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate))
+        throw new https_1.HttpsError('failed-precondition', 'No birth date');
+    if (birthTime != null && !/^\d{2}:\d{2}$/.test(birthTime))
+        throw new https_1.HttpsError('failed-precondition', 'Invalid birth time');
+    await (0, ai_guard_1.consumeQuota)(request, 'chart', false);
+    const [y, m, d] = birthDate.split('-').map(Number);
+    const jd = swe.swe_julday(y, m, d, localToUtcHour(birthDate, birthTime ?? '12:00', tz), 1);
+    const anchor = (0, soul_season_1.soulAnchor)(sweLonAt, jd, Date.now(), !!birthTime);
+    await db.doc(`users/${request.auth.uid}`).set({ soulSeason: anchor }, { merge: true });
+    return anchor;
 });
 //# sourceMappingURL=calculate-chart.js.map

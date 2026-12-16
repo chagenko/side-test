@@ -191,7 +191,7 @@ export default function BirthPlaceScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: 16, marginBottom: 24 }}>
           <BackButton />
           <View style={{ flex: 1, alignItems: 'center', marginRight: 40 }}>
-            <OnboardingProgress current={5} total={6} />
+            <OnboardingProgress current={6} total={7} />
           </View>
         </View>
 

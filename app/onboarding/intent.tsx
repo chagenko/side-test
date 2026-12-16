@@ -48,7 +48,7 @@ export default function IntentScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <BackButton />
           <View style={{ flex: 1, alignItems: 'center', marginRight: 40 }}>
-            <OnboardingProgress current={6} total={6} />
+            <OnboardingProgress current={7} total={7} />
           </View>
         </View>
 

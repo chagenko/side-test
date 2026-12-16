@@ -34,6 +34,8 @@ export interface UserProfile {
   timezone?: string;               // device IANA zone, used for local days
   streak?: import('../lib/streak').StreakState;   // server-owned
   healthDataConsent?: HealthDataConsent | null;
+  soulSeason?: import('../lib/soul-season').SoulSeasonAnchor;   // server-owned
+  privacyConsent?: PrivacyConsent;
   analyticsOptOut?: boolean;
   streakCurrent?: number;
   streakLongest?: number;
@@ -208,6 +210,13 @@ export interface DailyCheckIn {
   valence?: number;    // 1–5 derived from mood
   transitIds?: string[];
   moonPhase?: string;
+}
+
+export interface PrivacyConsent {
+  version: number;     // bump when the privacy text changes → users see the screen once more
+  at: string;
+  analytics: boolean;
+  moodData: boolean;
 }
 
 export interface HealthDataConsent {

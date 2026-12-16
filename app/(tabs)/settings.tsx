@@ -5,8 +5,8 @@ import { useRouter, type Href } from 'expo-router';
 import { httpsCallable } from 'firebase/functions';
 import { useUserStore } from '../../lib/store/user-store';
 import { signOut, deleteAccount, isGuestUser } from '../../lib/firebase/auth';
-import { deleteUserData, setUserProfile, withdrawHealthDataConsent } from '../../lib/firebase/firestore';
-import { setAnalyticsOptOut } from '../../lib/analytics';
+import { deleteUserData, setUserProfile } from '../../lib/firebase/firestore';
+import { applyPrivacyConsent, makeConsent } from '../../lib/privacy';
 import { functions } from '../../lib/firebase/config';
 import { PaywallModal } from '../../components/PaywallModal';
 import { colors } from '../../constants/colors';
@@ -17,15 +17,24 @@ export default function SettingsScreen() {
   const router = useRouter();
   const { user, updateUser } = useUserStore();
 
+  function updatePrivacy(change: { analytics?: boolean; moodData?: boolean }) {
+    if (!user?.uid) return;
+    const next = makeConsent({
+      analytics: change.analytics ?? user.privacyConsent?.analytics ?? false,
+      moodData: change.moodData ?? user.privacyConsent?.moodData ?? !!user.healthDataConsent,
+    });
+    updateUser({ privacyConsent: next, analyticsOptOut: !next.analytics });
+    applyPrivacyConsent(user.uid, next, user).catch(() => null);
+  }
+
   function handleWithdrawConsent() {
     if (!user?.uid) return;
-    const uid = user.uid;
     Alert.alert(
-      'Withdraw consent?',
+      'Turn off mood check-ins?',
       'All your mood check-ins will be deleted. Your journal and chart stay.',
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Withdraw & delete', style: 'destructive', onPress: () => { withdrawHealthDataConsent(uid).catch(() => null); } },
+        { text: 'Turn off and delete', style: 'destructive', onPress: () => updatePrivacy({ moodData: false }) },
       ],
     );
   }
@@ -137,21 +146,18 @@ export default function SettingsScreen() {
           </Text>
           <View style={{ backgroundColor: colors.cloud, borderRadius: 12, overflow: 'hidden' }}>
             <SettingRow
-              label="Share anonymous usage data"
-              description="Helps us improve Siderea. Never includes your chart, moods or journal."
-              value={!(user?.analyticsOptOut ?? false)}
-              onToggle={(v) => {
-                updateUser({ analyticsOptOut: !v });
-                setAnalyticsOptOut(!v);
-                if (user?.uid) setUserProfile(user.uid, { analyticsOptOut: !v }).catch(() => null);
-              }}
+              label="Mood check-ins"
+              description="Daily mood and energy for your patterns. Turning this off deletes all check-ins."
+              value={user?.privacyConsent?.moodData ?? !!user?.healthDataConsent}
+              onToggle={(v) => (v ? updatePrivacy({ moodData: true }) : handleWithdrawConsent())}
             />
-            {user?.healthDataConsent && (
-              <>
-                <View style={{ height: 1, backgroundColor: colors.mist, marginHorizontal: 16 }} />
-                <AccountRow label="Withdraw mood-data consent" onPress={handleWithdrawConsent} destructive />
-              </>
-            )}
+            <View style={{ height: 1, backgroundColor: colors.mist, marginHorizontal: 16 }} />
+            <SettingRow
+              label="Anonymous usage analytics"
+              description="Helps us improve Siderea. Never includes your chart, moods or journal."
+              value={user?.privacyConsent?.analytics ?? false}
+              onToggle={(v) => updatePrivacy({ analytics: v })}
+            />
           </View>
         </View>
 

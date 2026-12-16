@@ -1,3 +1,4 @@
+import { cacheGet, cacheSet } from '../lib/offline-cache';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import {
@@ -73,9 +74,16 @@ export function useReading() {
       setLoading(true);
       setError(null);
 
-      try {
-        const date = todayString();
+      const date = todayString();
+      const cacheKey = `reading:${uid}:${date}:${isPremium ? 'p' : 'f'}`;
+      // Paint the last known reading immediately (offline / slow network)
+      const cached = await cacheGet<DailyReading | GenericHoroscope>(cacheKey);
+      if (cached) {
+        if (isPremium) setDailyReading(cached as DailyReading);
+        else setGenericHoroscope(cached as GenericHoroscope);
+      }
 
+      try {
         setMoonPhase(getMoonPhase());
 
         // Fetch transits in background (non-blocking)
@@ -99,7 +107,8 @@ export function useReading() {
             reading = await generateReadingOnDemand();
           }
 
-          setDailyReading(reading);
+          setDailyReading(reading ?? (cached as DailyReading | null));
+          if (reading) cacheSet(cacheKey, reading);
           if (reading?.reflection) setActivePrompt(reading.reflection);
 
           // Fetch weekly reading in background (non-blocking)
@@ -124,11 +133,13 @@ export function useReading() {
             }
           }
 
-          setGenericHoroscope(horoscope);
+          setGenericHoroscope(horoscope ?? (cached as GenericHoroscope | null));
+          if (horoscope) cacheSet(cacheKey, horoscope);
           if (horoscope?.reflection) setActivePrompt(horoscope.reflection);
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load reading');
+        // Offline with a cached reading: keep showing it, no error state
+        if (!cached) setError(err instanceof Error ? err.message : 'Failed to load reading');
       } finally {
         setLoading(false);
       }

@@ -142,3 +142,14 @@ test('F20 calculateChart is rate-limited', { skip: chartSkip }, async () => {
   await db.doc('users/c2/_meta/usage_chart').set({ date: today, count: 5 });
   assert.equal(await code(calculateChart.run({ ...member('c2'), data: { birthDate: '1985-01-09', birthLat: 50.9, birthLon: 6.9 } })), 'resource-exhausted');
 });
+
+// ── Sandbox premium switch ───────────────────────────────────────────────
+const { mayTogglePremium } = require('../functions/lib/dev-premium.js');
+test('F21 sandbox test accounts can simulate premium ONLY in the sandbox project', () => {
+  const persona = { email: 'mara@test.siderea.app', email_verified: false };
+  assert.equal(mayTogglePremium(persona, true), true);
+  assert.equal(mayTogglePremium(persona, false), false);     // production default
+  assert.equal(mayTogglePremium({ email: 'x@test.siderea.app.evil.com' }, true), false);
+  assert.equal(mayTogglePremium({ email: 'chris@siderea.app', email_verified: true }, false), true);
+  assert.equal(mayTogglePremium({ email: 'chris@siderea.app', email_verified: false }, false), false);
+});

@@ -3,7 +3,6 @@ import { useState, useEffect, useRef } from 'react';
 import { colors } from '../constants/colors';
 import { MoodFaceIcon } from './icons/MoodFaceIcon';
 import { CheckIcon } from './icons/CheckIcon';
-import { HealthConsentSheet } from './HealthConsentSheet';
 import { saveCheckIn, getCheckIn } from '../lib/firebase/firestore';
 import { useUserStore } from '../lib/store/user-store';
 import { localDay } from '../lib/date';
@@ -46,7 +45,6 @@ export function MoodCheckIn({ userId }: Props) {
   const [savedOnce, setSavedOnce] = useState(false);
   const [editing, setEditing] = useState(true);
   const [showDetails, setShowDetails] = useState(false);
-  const [showConsent, setShowConsent] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const createdAt = useRef<string | null>(null);
   const hasConsent = !!user?.healthDataConsent;
@@ -74,11 +72,11 @@ export function MoodCheckIn({ userId }: Props) {
     }).catch(() => null);
   }, [userId, day]);
 
-  async function persist(next: { mood?: MoodType; energy?: number; tags?: CheckInTag[]; note?: string }, consentJustGiven = false) {
+  async function persist(next: { mood?: MoodType; energy?: number; tags?: CheckInTag[]; note?: string }) {
     const m = next.mood ?? mood;
     const e = next.energy ?? energy;
     if (!m || !e) return;
-    if (!hasConsent && !consentJustGiven) { setShowConsent(true); return; }
+    if (!hasConsent) return;
     const now = new Date().toISOString();
     const isEdit = savedOnce;
     createdAt.current = createdAt.current ?? now;
@@ -111,14 +109,14 @@ export function MoodCheckIn({ userId }: Props) {
     if (savedOnce) persist({ tags: next });
   }
 
-  const consentSheet = (
-    <HealthConsentSheet
-      visible={showConsent}
-      userId={userId}
-      onClose={() => setShowConsent(false)}
-      onGranted={() => { setShowConsent(false); persist({}, true); }}
-    />
-  );
+
+  if (!hasConsent) {
+    return (
+      <Text style={{ fontFamily: 'Inter-Regular', fontSize: 13, color: colors.fog, paddingVertical: 6 }}>
+        Mood check-ins are off. You can turn them on in Settings › Privacy.
+      </Text>
+    );
+  }
 
   if (savedOnce && !editing) {
     const label = MOODS.find(x => x.type === mood)?.label ?? '';
@@ -136,7 +134,6 @@ export function MoodCheckIn({ userId }: Props) {
           <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: colors.dusk }}>· Energy {energy}/5</Text>
           <Text style={{ fontFamily: 'Inter-Medium', fontSize: 13, color: colors.twilight, marginLeft: 'auto' }}>Edit</Text>
         </Pressable>
-        {consentSheet}
       </>
     );
   }
@@ -232,7 +229,6 @@ export function MoodCheckIn({ userId }: Props) {
           Not saved yet — check your connection. We will try again on your next tap.
         </Text>
       )}
-      {consentSheet}
     </View>
   );
 }

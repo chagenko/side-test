@@ -1,7 +1,7 @@
 /**
  * Product analytics (PostHog). Rules:
  *  - identify by Firebase uid only — never email, birth data, journal text or mood values
- *  - respects user.analyticsOptOut (Settings)
+ *  - OPT-IN: off until privacyConsent.analytics === true (onboarding / Settings)
  *  - never throws: a missing key or SDK problem turns tracking into a no-op
  */
 type Props = Record<string, string | number | boolean | null>;
@@ -43,11 +43,15 @@ function getClient(): Client | null {
   return client;
 }
 
-let optedOut = false;
+// Opt-in: nothing is sent (and on web nothing is stored) until the user agreed in onboarding
+let optedOut = true;
 
 export function setAnalyticsOptOut(value: boolean): void {
   optedOut = value;
-  try { value ? getClient()?.optOut?.() : getClient()?.optIn?.(); } catch { /* no-op */ }
+  try {
+    if (value) client?.optOut?.();          // never create a client just to opt out
+    else getClient()?.optIn?.();
+  } catch { /* no-op */ }
 }
 
 export function track(event: AnalyticsEvent, props?: Props): void {

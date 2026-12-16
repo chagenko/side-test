@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.generateWeeklyReadingCallable = exports.generateWeeklyReadings = exports.generateReading = exports.calculateChart = exports.onJournalCreated = exports.onCheckinWritten = exports.devSetPremium = exports.revenuecatWebhook = exports.explainTransit = exports.deleteUser = exports.transitAlertNotifications = exports.morningNotifications = exports.personalReadings = exports.userTransits = exports.genericHoroscopes = exports.dailyEphemeris = void 0;
+exports.generateWeeklyReadingCallable = exports.generateWeeklyReadings = exports.generateReading = exports.refreshSoulSeason = exports.calculateChart = exports.onJournalCreated = exports.onCheckinWritten = exports.devSetPremium = exports.revenuecatWebhook = exports.explainTransit = exports.deleteUser = exports.transitAlertNotifications = exports.morningNotifications = exports.personalReadings = exports.userTransits = exports.genericHoroscopes = exports.dailyEphemeris = void 0;
 require("./global-options"); // must stay first
 var daily_ephemeris_1 = require("./daily-ephemeris");
 Object.defineProperty(exports, "dailyEphemeris", { enumerable: true, get: function () { return daily_ephemeris_1.dailyEphemeris; } });
@@ -27,6 +27,7 @@ Object.defineProperty(exports, "onJournalCreated", { enumerable: true, get: func
 // callAI (open prompt proxy) removed on purpose — see explain-transit.ts
 var calculate_chart_1 = require("./calculate-chart");
 Object.defineProperty(exports, "calculateChart", { enumerable: true, get: function () { return calculate_chart_1.calculateChart; } });
+Object.defineProperty(exports, "refreshSoulSeason", { enumerable: true, get: function () { return calculate_chart_1.refreshSoulSeason; } });
 var generate_reading_1 = require("./generate-reading");
 Object.defineProperty(exports, "generateReading", { enumerable: true, get: function () { return generate_reading_1.generateReading; } });
 var generate_weekly_reading_1 = require("./generate-weekly-reading");

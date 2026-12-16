@@ -46,7 +46,7 @@ export default function BirthDateScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: 16, marginBottom: 24 }}>
           <BackButton />
           <View style={{ flex: 1, alignItems: 'center', marginRight: 40 }}>
-            <OnboardingProgress current={3} total={6} />
+            <OnboardingProgress current={4} total={7} />
           </View>
         </View>
 

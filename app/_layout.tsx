@@ -7,6 +7,7 @@ import * as Font from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import '../global.css';
 import { useAuth } from '../hooks/useAuth';
+import { isSandbox } from '../lib/env';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -34,6 +35,11 @@ export default function RootLayout() {
   return (
     <>
       <StatusBar style="dark" />
+      {isSandbox && (
+        <View style={{ backgroundColor: colors.twilight, paddingTop: 44, paddingBottom: 4, alignItems: 'center' }} accessibilityRole="text">
+          <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 11, color: 'white', letterSpacing: 1.5 }}>SANDBOX · TEST DATA · NO REAL PAYMENTS</Text>
+        </View>
+      )}
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="onboarding" />

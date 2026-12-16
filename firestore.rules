@@ -46,7 +46,7 @@ service cloud.firestore {
     function premiumFields() {
       return ['isPremium', 'premiumExpiresAt', 'premiumSource', 'premiumLastEvent',
               'premiumProductId', 'premiumEnvironment', 'premiumUpdatedAt',
-              'streak'];   // streak is counted by the rituals trigger only
+              'streak', 'soulSeason'];   // counted/computed by Cloud Functions only
     }
 
     // ─── Shared, read-only collections ──────────────────────────────────────

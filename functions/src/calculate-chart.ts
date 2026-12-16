@@ -1,6 +1,7 @@
 import * as admin from 'firebase-admin';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { consumeQuota } from './ai-guard';
+import { soulAnchor } from './soul-season';
 
 if (!admin.apps.length) admin.initializeApp();
 
@@ -13,6 +14,14 @@ const swe = require('swisseph') as {
   swe_houses: (jd: number, lat: number, lon: number, hsys: string) => { house?: number[]; armc?: number; error?: string };
   SEFLG_SPEED: number;
 };
+
+/** Sun + Moon ecliptic longitude at a Julian day (UT). */
+export function sweLonAt(jdUt: number): { sun: number; moon: number } {
+  return {
+    sun: swe.swe_calc_ut(jdUt, 0, swe.SEFLG_SPEED).longitude ?? 0,
+    moon: swe.swe_calc_ut(jdUt, 1, swe.SEFLG_SPEED).longitude ?? 0,
+  };
+}
 
 const PLANETS = [
   { name: 'sun',     id: 0 },
@@ -36,7 +45,7 @@ const SIGNS = [
  * Convert local birth time to UTC decimal hours.
  * Uses Intl.DateTimeFormat to determine the timezone offset at the given birth date.
  */
-function localToUtcHour(birthDate: string, birthTime: string, timezone?: string): number {
+export function localToUtcHour(birthDate: string, birthTime: string, timezone?: string): number {
   const [h, m] = birthTime.split(':').map(Number);
   if (!timezone) return h + m / 60;
 
@@ -224,6 +233,7 @@ export const calculateChart = onCall(
       moonSign:   rawLongitudes['moon'] != null ? toSign(rawLongitudes['moon']).sign : null,
       risingSign: ascendant,
       chartReady: true,
+      soulSeason: soulAnchor(sweLonAt, jd, Date.now(), !!birthTime),
       updatedAt:  admin.firestore.FieldValue.serverTimestamp(),
     });
 
@@ -234,3 +244,23 @@ export const calculateChart = onCall(
     };
   },
 );
+
+/**
+ * Callable for existing users without a Soul Season (computed from stored birth data).
+ * Same quota bucket as calculateChart.
+ */
+export const refreshSoulSeason = onCall({ region: 'europe-west1' }, async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Authentication required');
+  const snap = await db.doc(`users/${request.auth.uid}`).get();
+  const birthDate = snap.get('birthDate') as string | undefined;
+  const birthTime = snap.get('birthTime') as string | undefined;
+  const tz = snap.get('birthTimezone') as string | undefined;
+  if (!birthDate || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) throw new HttpsError('failed-precondition', 'No birth date');
+  if (birthTime != null && !/^\d{2}:\d{2}$/.test(birthTime)) throw new HttpsError('failed-precondition', 'Invalid birth time');
+  await consumeQuota(request, 'chart', false);
+  const [y, m, d] = birthDate.split('-').map(Number);
+  const jd = swe.swe_julday(y, m, d, localToUtcHour(birthDate, birthTime ?? '12:00', tz), 1);
+  const anchor = soulAnchor(sweLonAt, jd, Date.now(), !!birthTime);
+  await db.doc(`users/${request.auth.uid}`).set({ soulSeason: anchor }, { merge: true });
+  return anchor;
+});

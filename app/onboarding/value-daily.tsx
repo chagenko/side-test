@@ -24,7 +24,7 @@ export default function ValueDailyScreen() {
             <BackButton light />
           </View>
           <View style={{ alignItems: 'center', paddingTop: 24, paddingBottom: 8, gap: 20 }}>
-            <OnboardingProgress current={1} total={6} light />
+            <OnboardingProgress current={1} total={7} light />
             <View style={{
               width: 88,
               height: 88,

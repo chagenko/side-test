@@ -1,7 +1,7 @@
 import { View, Text, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { colors, gradients } from '../../constants/colors';
 import { StarIcon } from '../../components/icons/StarIcon';
 import { BackButton } from '../../components/BackButton';
@@ -24,7 +24,7 @@ export default function ValuePatternsScreen() {
             <BackButton light />
           </View>
           <View style={{ alignItems: 'center', paddingTop: 24, paddingBottom: 8, gap: 20 }}>
-            <OnboardingProgress current={2} total={6} light />
+            <OnboardingProgress current={2} total={7} light />
             <View style={{
               width: 88,
               height: 88,
@@ -59,7 +59,7 @@ export default function ValuePatternsScreen() {
 
       <View style={{ paddingHorizontal: 32, paddingBottom: 32, gap: 12 }}>
         <Pressable
-          onPress={() => router.push('/onboarding/birth-date')}
+          onPress={() => router.push('/onboarding/privacy' as Href)}
           style={({ pressed }) => ({
             backgroundColor: colors.night,
             borderRadius: 100,

@@ -6,6 +6,7 @@ import { useJournalStore } from '../lib/store/journal-store';
 import { initRevenueCat, resetRevenueCat } from '../lib/payments/revenuecat';
 import { identifyUser, resetAnalytics, setAnalyticsOptOut } from '../lib/analytics';
 import { deviceTimeZone } from '../lib/date';
+import { cacheClear } from '../lib/offline-cache';
 
 export function useAuth() {
   const { user, isLoaded, setUser, setLoaded } = useUserStore();
@@ -23,6 +24,7 @@ export function useAuth() {
         setEntries([]);
         resetRevenueCat().catch(() => null);
         resetAnalytics();
+        cacheClear();
         setLoaded(true);
         return;
       }
@@ -36,7 +38,7 @@ export function useAuth() {
         first = false;
         setLoaded(true);
 
-        setAnalyticsOptOut(profile?.analyticsOptOut === true);
+        setAnalyticsOptOut(profile?.privacyConsent?.analytics !== true);
         identifyUser(uid, { isPremium: profile?.isPremium === true, isGuest: firebaseUser.isAnonymous });
         initRevenueCat(uid).catch(() => null);
 
