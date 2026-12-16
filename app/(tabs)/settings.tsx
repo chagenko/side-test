@@ -1,11 +1,12 @@
 import { ScrollView, View, Text, Pressable, Switch, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useState } from 'react';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { httpsCallable } from 'firebase/functions';
 import { useUserStore } from '../../lib/store/user-store';
 import { signOut, deleteAccount, isGuestUser } from '../../lib/firebase/auth';
-import { deleteUserData, setUserProfile } from '../../lib/firebase/firestore';
+import { deleteUserData, setUserProfile, withdrawHealthDataConsent } from '../../lib/firebase/firestore';
+import { setAnalyticsOptOut } from '../../lib/analytics';
 import { functions } from '../../lib/firebase/config';
 import { PaywallModal } from '../../components/PaywallModal';
 import { colors } from '../../constants/colors';
@@ -15,6 +16,19 @@ import type { UserProfile } from '../../types';
 export default function SettingsScreen() {
   const router = useRouter();
   const { user, updateUser } = useUserStore();
+
+  function handleWithdrawConsent() {
+    if (!user?.uid) return;
+    const uid = user.uid;
+    Alert.alert(
+      'Withdraw consent?',
+      'All your mood check-ins will be deleted. Your journal and chart stay.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Withdraw & delete', style: 'destructive', onPress: () => { withdrawHealthDataConsent(uid).catch(() => null); } },
+      ],
+    );
+  }
   const [showPaywall, setShowPaywall] = useState(false);
   const isGuest = isGuestUser();
 
@@ -116,6 +130,31 @@ export default function SettingsScreen() {
           </View>
         </View>
 
+        {/* Privacy */}
+        <View>
+          <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 11, color: colors.fog, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 12 }}>
+            Privacy
+          </Text>
+          <View style={{ backgroundColor: colors.cloud, borderRadius: 12, overflow: 'hidden' }}>
+            <SettingRow
+              label="Share anonymous usage data"
+              description="Helps us improve Siderea. Never includes your chart, moods or journal."
+              value={!(user?.analyticsOptOut ?? false)}
+              onToggle={(v) => {
+                updateUser({ analyticsOptOut: !v });
+                setAnalyticsOptOut(!v);
+                if (user?.uid) setUserProfile(user.uid, { analyticsOptOut: !v }).catch(() => null);
+              }}
+            />
+            {user?.healthDataConsent && (
+              <>
+                <View style={{ height: 1, backgroundColor: colors.mist, marginHorizontal: 16 }} />
+                <AccountRow label="Withdraw mood-data consent" onPress={handleWithdrawConsent} destructive />
+              </>
+            )}
+          </View>
+        </View>
+
         {/* Account */}
         <View>
           <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 11, color: colors.fog, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 12 }}>
@@ -125,7 +164,7 @@ export default function SettingsScreen() {
           {isGuest ? (
             /* Guest user — prompt to create account */
             <Pressable
-              onPress={() => router.push('/onboarding/auth')}
+              onPress={() => router.push('/account/upgrade' as Href)}
               style={{ backgroundColor: colors.cloud, borderRadius: 12, padding: 20, gap: 8 }}
             >
               <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 11, color: colors.fog, letterSpacing: 2, textTransform: 'uppercase' }}>

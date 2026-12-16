@@ -1,11 +1,12 @@
 import { useEffect } from 'react';
 import { Redirect } from 'expo-router';
-import { useAuth } from '../hooks/useAuth';
+import { useUserStore } from '../lib/store/user-store';
 import { View, ActivityIndicator } from 'react-native';
 import { colors } from '../constants/colors';
 
 export default function Index() {
-  const { user, isLoaded } = useAuth();
+  // Auth listener lives in app/_layout.tsx (always mounted)
+  const { user, isLoaded } = useUserStore();
 
   if (!isLoaded) {
     return (

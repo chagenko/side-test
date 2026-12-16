@@ -23,11 +23,11 @@ export const config = {
 
   ai: {
     models: {
-      reading:       'claude-sonnet-4-5-20251001',
-      horoscope:     'claude-haiku-4-5-20251001',
-      prompt:        'claude-haiku-4-5-20251001',
-      weeklyReading: 'claude-sonnet-4-5-20251001',
-      transitExplain:'claude-haiku-4-5-20251001',
+      reading:       'claude-sonnet-5-5', // informational — server uses functions/src/models.ts
+      horoscope:     'claude-haiku-5-5',
+      prompt:        'claude-haiku-5-5',
+      weeklyReading: 'claude-sonnet-5-5',
+      transitExplain:'claude-haiku-5-5',
     },
     temperature: {
       reading:       0.7,

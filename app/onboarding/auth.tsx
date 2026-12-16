@@ -1,3 +1,4 @@
+import { track } from '../../lib/analytics';
 import {
   View, Text, Pressable, TextInput,
   KeyboardAvoidingView, Platform, ScrollView, ActivityIndicator,
@@ -63,6 +64,7 @@ export default function AuthScreen() {
           throw e;
         }
         updateUser({ email: email.trim() });
+        track('signup_completed', { method: 'email' });
         router.push('/onboarding/chart-reveal');
         return;
       }
@@ -109,6 +111,7 @@ export default function AuthScreen() {
     setIsGuest(true);
     try {
       await signInAnonymously();
+      track('signup_completed', { method: 'guest' });
       // Guests still need a profile + natal chart, otherwise Today/Chart stay empty
       router.push('/onboarding/chart-reveal');
     } catch {

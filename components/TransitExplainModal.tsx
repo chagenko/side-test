@@ -1,3 +1,4 @@
+import { track } from '../lib/analytics';
 import {
   Modal,
   View,
@@ -51,6 +52,7 @@ export function TransitExplainModal({ transit, onClose }: Props) {
       setIsLoading(true);
       setError(null);
 
+      track('transit_opened', { planet: transit.transitingPlanet, aspect: transit.aspectType });
       try {
         setExplanation(await explainTransit(transit));
       } catch (e: unknown) {

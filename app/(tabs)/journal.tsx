@@ -1,3 +1,7 @@
+import { localDay } from '../../lib/date';
+import { displayStreak } from '../../lib/streak';
+import { StreakCard } from '../../components/StreakCard';
+import { track } from '../../lib/analytics';
 import {
   ScrollView, View, Text, TextInput, Pressable,
   KeyboardAvoidingView, Platform, Animated,
@@ -11,7 +15,7 @@ import { PaywallModal } from '../../components/PaywallModal';
 import { CheckIcon } from '../../components/icons/CheckIcon';
 import { LockIcon } from '../../components/icons/LockIcon';
 import { SparkleIcon } from '../../components/icons/SparkleIcon';
-import { FlameIcon } from '../../components/icons/FlameIcon';
+import { MoonIcon } from '../../components/icons/MoonIcon';
 import { colors } from '../../constants/colors';
 import type { JournalEntry as JournalEntryType } from '../../types';
 
@@ -34,23 +38,6 @@ function getMonthKey(dateStr: string): string {
   return dateStr.slice(0, 7);
 }
 
-function calculateStreak(entries: JournalEntryType[]): number {
-  if (entries.length === 0) return 0;
-  const dates = new Set(entries.map(e => e.date));
-  const today = new Date().toISOString().split('T')[0];
-  let streak = 0;
-  let current = new Date(today + 'T12:00:00');
-  while (true) {
-    const dateStr = current.toISOString().split('T')[0];
-    if (dates.has(dateStr)) {
-      streak++;
-      current.setDate(current.getDate() - 1);
-    } else {
-      break;
-    }
-  }
-  return streak;
-}
 
 interface MonthGroup {
   monthKey: string;
@@ -129,31 +116,25 @@ export default function JournalScreen() {
   // "Saved ✓" lives outside the write area so it survives the paywall flip
   const savedOpacity = useRef(new Animated.Value(0)).current;
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = localDay();
   const todayEntries = entries.filter(e => e.date === today);
   const atFreeLimit = !user?.isPremium && todayEntries.length >= 1;
   const monthGroups = groupByMonth(entries);
-  const streak = calculateStreak(entries);
+  // Server-counted rhythm (check-ins + journal), see lib/streak.ts
+  const streak = displayStreak(user?.streak, today, user?.isPremium === true).current;
 
   async function handleSave() {
-    console.log('[Journal] handleSave called');
-    console.log('[Journal] user:', user?.uid, 'isPremium:', user?.isPremium);
-    console.log('[Journal] text length:', text.trim().length, 'atFreeLimit:', atFreeLimit, 'isSaving:', isSaving);
 
     if (!user?.uid) {
-      console.log('[Journal] bailed — no user uid');
       return;
     }
     if (!text.trim()) {
-      console.log('[Journal] bailed — empty text');
       return;
     }
     if (atFreeLimit) {
-      console.log('[Journal] bailed — free limit reached');
       return;
     }
     if (isSaving) {
-      console.log('[Journal] bailed — already saving');
       return;
     }
 
@@ -171,8 +152,6 @@ export default function JournalScreen() {
       updatedAt: new Date().toISOString(),
     };
 
-    console.log('[Journal] saving entry:', entry.id);
-
     // Optimistic update
     addEntry(entry);
     setText('');
@@ -186,7 +165,7 @@ export default function JournalScreen() {
 
     try {
       await saveJournalEntry(uid, entry);
-      console.log('[Journal] Firestore write succeeded');
+      track('journal_saved', { withPrompt: !!entry.prompt, length: entry.content.length });
     } catch (err) {
       console.error('[Journal] Firestore write failed:', err);
       // Revert optimistic update
@@ -218,17 +197,9 @@ export default function JournalScreen() {
             <Text style={{ fontFamily: 'CormorantGaramond-Regular', fontSize: 28, color: colors.night }}>
               Journal
             </Text>
-            {streak > 0 && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingBottom: 4 }}>
-                <FlameIcon size={16} color={colors.amber} />
-                <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 13, color: colors.amber }}>
-                  {streak}
-                </Text>
-                <Text style={{ fontFamily: 'Inter-Regular', fontSize: 12, color: colors.fog }}>
-                  {streak === 1 ? 'day' : 'days'}
-                </Text>
-              </View>
-            )}
+            <View style={{ paddingBottom: 4 }}>
+              <StreakCard user={user} compact />
+            </View>
           </View>
 
           {/* Today's Prompt */}
@@ -388,16 +359,16 @@ export default function JournalScreen() {
                 Your Patterns
               </Text>
               <Text style={{ fontFamily: 'CormorantGaramond-Medium', fontSize: 20, color: colors.night }}>
-                {streak} day streak
+                {streak}-day rhythm
               </Text>
               <Text style={{ fontFamily: 'Inter-Regular', fontSize: 14, color: colors.dusk, lineHeight: 22 }}>
                 You're building a consistent practice. Keep going — patterns become clearer the longer you journal.
               </Text>
               {streak >= 7 && (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
-                  <FlameIcon size={14} color={colors.amber} />
+                  <MoonIcon size={14} color={colors.amber} />
                   <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 13, color: colors.amber }}>
-                    {streak >= 30 ? '30-day milestone!' : streak >= 14 ? '2-week milestone!' : '1-week milestone!'}
+                    {streak >= 29 ? 'One lunar cycle and counting' : streak >= 14 ? 'Two weeks of rhythm' : 'One week of rhythm'}
                   </Text>
                 </View>
               )}

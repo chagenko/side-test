@@ -1,3 +1,4 @@
+import { track } from '../../lib/analytics';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -86,6 +87,7 @@ export default function ChartRevealScreen() {
         updateUser({ uid: firebaseUser.uid });
         animateReveal();
         setStatus('ready');
+        track('chart_revealed', { guest: firebaseUser.isAnonymous, hasBirthTime: !!user.birthTime });
 
         // Calculate full natal chart via Cloud Function (async — updates state when done)
         if (user.birthDate && user.birthLat != null && user.birthLon != null) {

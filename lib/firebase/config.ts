@@ -1,5 +1,5 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getFirestore } from 'firebase/firestore';
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
 import { Platform } from 'react-native';
 import * as FirebaseAuth from 'firebase/auth';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -16,7 +16,21 @@ const firebaseConfig = {
 
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 
-export const db        = getFirestore(app);
+/**
+ * Offline: on web, Firestore persists to IndexedDB (reads work offline, writes sync later).
+ * On iOS/Android the JS SDK has no persistent cache; writes still queue in memory while the
+ * app runs and sync when the connection returns.
+ */
+function createDb() {
+  if (Platform.OS !== 'web') return getFirestore(app);
+  try {
+    return initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+  } catch {
+    return getFirestore(app);
+  }
+}
+
+export const db        = createDb();
 /**
  * On native, Firebase Auth defaults to in-memory persistence: users would be logged out
  * on every app restart. getReactNativePersistence only exists in the RN build of

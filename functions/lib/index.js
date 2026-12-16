@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.generateWeeklyReadingCallable = exports.generateWeeklyReadings = exports.generateReading = exports.calculateChart = exports.devSetPremium = exports.revenuecatWebhook = exports.explainTransit = exports.deleteUser = exports.transitAlertNotifications = exports.morningNotifications = exports.personalReadings = exports.userTransits = exports.genericHoroscopes = exports.dailyEphemeris = void 0;
+exports.generateWeeklyReadingCallable = exports.generateWeeklyReadings = exports.generateReading = exports.calculateChart = exports.onJournalCreated = exports.onCheckinWritten = exports.devSetPremium = exports.revenuecatWebhook = exports.explainTransit = exports.deleteUser = exports.transitAlertNotifications = exports.morningNotifications = exports.personalReadings = exports.userTransits = exports.genericHoroscopes = exports.dailyEphemeris = void 0;
 require("./global-options"); // must stay first
 var daily_ephemeris_1 = require("./daily-ephemeris");
 Object.defineProperty(exports, "dailyEphemeris", { enumerable: true, get: function () { return daily_ephemeris_1.dailyEphemeris; } });
@@ -21,6 +21,9 @@ var revenuecat_webhook_1 = require("./revenuecat-webhook");
 Object.defineProperty(exports, "revenuecatWebhook", { enumerable: true, get: function () { return revenuecat_webhook_1.revenuecatWebhook; } });
 var dev_premium_1 = require("./dev-premium");
 Object.defineProperty(exports, "devSetPremium", { enumerable: true, get: function () { return dev_premium_1.devSetPremium; } });
+var rituals_1 = require("./rituals");
+Object.defineProperty(exports, "onCheckinWritten", { enumerable: true, get: function () { return rituals_1.onCheckinWritten; } });
+Object.defineProperty(exports, "onJournalCreated", { enumerable: true, get: function () { return rituals_1.onJournalCreated; } });
 // callAI (open prompt proxy) removed on purpose — see explain-transit.ts
 var calculate_chart_1 = require("./calculate-chart");
 Object.defineProperty(exports, "calculateChart", { enumerable: true, get: function () { return calculate_chart_1.calculateChart; } });

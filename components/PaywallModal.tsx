@@ -1,3 +1,4 @@
+import { track } from '../lib/analytics';
 import { View, Text, Pressable, Modal, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState, useEffect } from 'react';
@@ -32,6 +33,7 @@ export function PaywallModal({ visible, onClose }: Props) {
 
   useEffect(() => {
     if (!visible) return;
+    track('paywall_viewed');
     getOfferings()
       .then(pkgs => setOfferings(pkgs))
       .catch(() => setOfferings([]));
@@ -56,6 +58,7 @@ export function PaywallModal({ visible, onClose }: Props) {
     try {
       const success = await purchasePackage(pkg);
       if (success) {
+        track('trial_started', { tier: selectedTier });
         updateUser({ isPremium: true });
         onClose();
       }

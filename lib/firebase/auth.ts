@@ -6,6 +6,8 @@ import {
   onAuthStateChanged,
   sendPasswordResetEmail,
   deleteUser,
+  linkWithCredential,
+  EmailAuthProvider,
   User,
 } from 'firebase/auth';
 import { auth } from './config';
@@ -41,6 +43,17 @@ export function onAuthChange(callback: (user: User | null) => void): () => void 
 export async function signInAnonymously(): Promise<User> {
   const { user } = await firebaseSignInAnonymously(auth);
   return user;
+}
+
+/**
+ * Turn the current guest into an email account. Same uid → chart, journal, check-ins
+ * and streak stay attached.
+ */
+export async function upgradeGuest(email: string, password: string): Promise<User> {
+  const user = auth.currentUser;
+  if (!user || !user.isAnonymous) throw new Error('Not a guest session');
+  const { user: linked } = await linkWithCredential(user, EmailAuthProvider.credential(email, password));
+  return linked;
 }
 
 export function getCurrentUser(): User | null {

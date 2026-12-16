@@ -1,3 +1,4 @@
+import { track } from '../../lib/analytics';
 import { View, Text, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -26,6 +27,7 @@ export default function WelcomeScreen() {
   const ctaOp      = useSharedValue(0);
 
   useEffect(() => {
+    track('onboarding_started');
     // Staggered entrance
     logoOpacity.value = withTiming(1, { duration: 600 });
     logoScale.value   = withSpring(1, { damping: 12, stiffness: 80 });

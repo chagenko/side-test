@@ -1,3 +1,4 @@
+import { localDay } from '../../lib/date';
 import { View, Text, Pressable, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRef, useState } from 'react';
@@ -25,15 +26,17 @@ if (Platform.OS !== 'web') {
 export default function BirthDateScreen() {
   const router = useRouter();
   const { updateUser } = useUserStore();
-  const [date, setDate] = useState(new Date(1992, 0, 1));
+  // Noon avoids any day shift; the day itself is read in LOCAL time below
+  const [date, setDate] = useState(new Date(1992, 0, 1, 12));
   const webInputRef = useRef<HTMLInputElement>(null);
 
   function handleContinue() {
-    updateUser({ birthDate: date.toISOString().split('T')[0] });
+    // toISOString() is UTC: in Germany a picker value of 00:00 became the PREVIOUS day → wrong chart
+    updateUser({ birthDate: localDay(date) });
     router.push('/onboarding/birth-time');
   }
 
-  const webDateValue = date.toISOString().split('T')[0];
+  const webDateValue = localDay(date);
   const displayDate = date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 
   return (
@@ -87,7 +90,7 @@ export default function BirthDateScreen() {
               type="date"
               value={webDateValue}
               min="1920-01-01"
-              max={new Date().toISOString().split('T')[0]}
+              max={localDay()}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
                 const d = new Date(e.target.value + 'T12:00:00');
                 if (!isNaN(d.getTime())) setDate(d);

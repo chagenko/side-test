@@ -8,6 +8,7 @@ export { deleteUser }                                                from './del
 export { explainTransit }                                            from './explain-transit';
 export { revenuecatWebhook }                                         from './revenuecat-webhook';
 export { devSetPremium }                                             from './dev-premium';
+export { onCheckinWritten, onJournalCreated }                         from './rituals';
 // callAI (open prompt proxy) removed on purpose — see explain-transit.ts
 export { calculateChart }                                            from './calculate-chart';
 export { generateReading }                                           from './generate-reading';

@@ -31,6 +31,10 @@ export interface UserProfile {
   premiumPromptShown?: boolean;
   askSidereaInterest?: boolean;
   askSidereaNotify?: boolean;
+  timezone?: string;               // device IANA zone, used for local days
+  streak?: import('../lib/streak').StreakState;   // server-owned
+  healthDataConsent?: HealthDataConsent | null;
+  analyticsOptOut?: boolean;
   streakCurrent?: number;
   streakLongest?: number;
   streakLastEntryDate?: string;  // YYYY-MM-DD
@@ -189,13 +193,26 @@ export interface JournalEntry {
 
 export type MoodType = 'calm' | 'happy' | 'neutral' | 'sad' | 'frustrated';
 
+export type CheckInTag = 'sleep' | 'work' | 'relationships' | 'body' | 'creativity';
+
 export interface DailyCheckIn {
   userId: string;
-  date: string;        // YYYY-MM-DD
+  date: string;        // LOCAL day YYYY-MM-DD (lib/date.ts → localDay)
   mood?: MoodType;
   energy?: number;     // 1–5
+  tags?: CheckInTag[];
+  note?: string;       // max 280 chars
   createdAt: string;
   updatedAt: string;
+  // Server-owned (rituals trigger) — never written by the app
+  valence?: number;    // 1–5 derived from mood
+  transitIds?: string[];
+  moonPhase?: string;
+}
+
+export interface HealthDataConsent {
+  version: number;     // bump when the consent text changes
+  at: string;          // ISO timestamp
 }
 
 // ─── Onboarding ──────────────────────────────────────────────────────────────

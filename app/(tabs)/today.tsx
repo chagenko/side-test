@@ -15,6 +15,7 @@ import { LockIcon } from '../../components/icons/LockIcon';
 import { CheckIcon } from '../../components/icons/CheckIcon';
 import { TransitExplainModal } from '../../components/TransitExplainModal';
 import { MoodCheckIn } from '../../components/MoodCheckIn';
+import { StreakCard } from '../../components/StreakCard';
 import { JournalEntry } from '../../components/JournalEntry';
 import { PremiumNudgeSheet } from '../../components/PremiumNudgeSheet';
 import { PaywallModal } from '../../components/PaywallModal';
@@ -214,6 +215,7 @@ export default function TodayScreen() {
 
           {/* Daily Check-In */}
           {user?.uid && <MoodCheckIn userId={user.uid} />}
+          {user?.uid && <StreakCard user={user} />}
 
           {/* Reading Card */}
           <ReadingCard

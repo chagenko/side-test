@@ -17,6 +17,8 @@ service cloud.firestore {
         && strMax(d, 'birthCity', 120) && strMax(d, 'birthCountry', 80)
         && strMax(d, 'birthTimezone', 64) && strMax(d, 'referralCode', 40)
         && strMax(d, 'pushToken', 300) && strMax(d, 'birthDate', 10) && strMax(d, 'birthTime', 5)
+        && strMax(d, 'timezone', 64)
+        && (d.get('healthDataConsent', null) == null || d.healthDataConsent is map)
         && (d.get('sunSign', null) == null || (d.sunSign is string && d.sunSign.lower() in ['aries','taurus','gemini','cancer','leo','virgo','libra','scorpio','sagittarius','capricorn','aquarius','pisces']))
         && (d.get('intents', null) == null || (d.intents is list && d.intents.size() <= 6));
     }
@@ -24,15 +26,27 @@ service cloud.firestore {
       return d.size() <= 12 && d.content is string && d.content.size() <= 10000
         && strMax(d, 'prompt', 1000) && strMax(d, 'transitContext', 500);
     }
-    function validCheckin(d) {
-      return d.size() <= 12
-        && (!('mood' in d) || d.mood in ['calm','happy','neutral','sad','frustrated'])
-        && (!('energy' in d) || (d.energy is int && d.energy >= 1 && d.energy <= 5));
+    // Fields a client may write on a check-in; valence/transitIds/moonPhase/enrichedAt are server-owned
+    function clientCheckinKeys() {
+      return ['userId', 'date', 'mood', 'energy', 'tags', 'note', 'createdAt', 'updatedAt'];
+    }
+    function validCheckin(d, day) {
+      return d.date == day && day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.mood in ['calm','happy','neutral','sad','frustrated']
+        && d.energy is int && d.energy >= 1 && d.energy <= 5
+        && (d.get('tags', null) == null || (d.tags is list && d.tags.size() <= 5
+              && d.tags.hasOnly(['sleep','work','relationships','body','creativity'])))
+        && strMax(d, 'note', 280);
+    }
+    // Mood data may be health data (GDPR Art. 9): no check-in without recorded consent
+    function hasHealthConsent(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data.get('healthDataConsent', null) != null;
     }
 
     function premiumFields() {
       return ['isPremium', 'premiumExpiresAt', 'premiumSource', 'premiumLastEvent',
-              'premiumProductId', 'premiumEnvironment', 'premiumUpdatedAt'];
+              'premiumProductId', 'premiumEnvironment', 'premiumUpdatedAt',
+              'streak'];   // streak is counted by the rituals trigger only
     }
 
     // ─── Shared, read-only collections ──────────────────────────────────────
@@ -90,7 +104,12 @@ service cloud.firestore {
       // Daily check-ins (mood + energy): full CRUD by the owner
       match /checkins/{date} {
         allow read, delete: if isOwner(userId);
-        allow create, update: if isOwner(userId) && validCheckin(request.resource.data);
+        allow create: if isOwner(userId) && hasHealthConsent(userId)
+          && request.resource.data.keys().hasOnly(clientCheckinKeys())
+          && validCheckin(request.resource.data, date);
+        allow update: if isOwner(userId) && hasHealthConsent(userId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(clientCheckinKeys())
+          && validCheckin(request.resource.data, date);
       }
 
       // Cached transit explanations (written by explainTransit)

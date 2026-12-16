@@ -10,6 +10,7 @@ import {
   limit,
   getDocs,
   serverTimestamp,
+  onSnapshot,
 } from 'firebase/firestore';
 import { db } from './config';
 import type {
@@ -26,13 +27,18 @@ import type {
 } from '../../types';
 
 // Remove undefined values so Firestore doesn't throw on invalid field values
-function stripUndefined<T extends object>(obj: T): Partial<T> {
+export function stripUndefined<T extends object>(obj: T): Partial<T> {
   return Object.fromEntries(
     Object.entries(obj).filter(([, v]) => v !== undefined),
   ) as Partial<T>;
 }
 
 // ─── User Profile ─────────────────────────────────────────────────────────────
+
+/** Live profile: premium (webhook) and streak (trigger) arrive without a reload. */
+export function subscribeUserProfile(userId: string, cb: (p: UserProfile | null) => void): () => void {
+  return onSnapshot(doc(db, 'users', userId), snap => cb(snap.exists() ? (snap.data() as UserProfile) : null), () => cb(null));
+}
 
 export async function getUserProfile(userId: string): Promise<UserProfile | null> {
   const snap = await getDoc(doc(db, 'users', userId));
@@ -148,11 +154,27 @@ export async function deleteJournalEntry(
 
 // ─── Check-ins ────────────────────────────────────────────────────────────────
 
+/** Merge-write so server enrichment (valence, transitIds, moonPhase) survives edits. */
 export async function saveCheckIn(userId: string, checkIn: DailyCheckIn): Promise<void> {
+  const { userId: uid, date, mood, energy, tags, note, createdAt, updatedAt } = checkIn;
   await setDoc(
-    doc(db, 'users', userId, 'checkins', checkIn.date),
-    stripUndefined(checkIn),
+    doc(db, 'users', userId, 'checkins', date),
+    stripUndefined({ userId: uid, date, mood, energy, tags, note, createdAt, updatedAt }),
+    { merge: true },
   );
+}
+
+export const HEALTH_CONSENT_VERSION = 1;
+
+export async function giveHealthDataConsent(userId: string): Promise<void> {
+  await setUserProfile(userId, { healthDataConsent: { version: HEALTH_CONSENT_VERSION, at: new Date().toISOString() } });
+}
+
+/** Withdrawing consent deletes all mood data (GDPR Art. 7(3) + 17). */
+export async function withdrawHealthDataConsent(userId: string): Promise<void> {
+  const snap = await getDocs(collection(db, 'users', userId, 'checkins'));
+  await Promise.all(snap.docs.map(d => deleteDoc(d.ref)));
+  await setUserProfile(userId, { healthDataConsent: null });
 }
 
 export async function getCheckIn(userId: string, date: string): Promise<DailyCheckIn | null> {

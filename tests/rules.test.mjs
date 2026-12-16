@@ -21,7 +21,7 @@ beforeEach(async () => {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
-    await setDoc(doc(db, 'users/alice'), { uid: 'alice', sunSign: 'leo', isPremium: false });
+    await setDoc(doc(db, 'users/alice'), { uid: 'alice', sunSign: 'leo', isPremium: false, healthDataConsent: { version: 1, at: '2026-12-16' } });
     await setDoc(doc(db, 'users/bob'), { uid: 'bob', isPremium: true });
     await setDoc(doc(db, 'horoscopes/2026-12-15'), { leo: 'x' });
     await setDoc(doc(db, 'users/alice/transitExplanations/k1'), { content: 'x' });
@@ -80,7 +80,7 @@ test('R13 client cannot touch the AI usage counter', async () => {
 // ── Owner CRUD subcollections ───────────────────────────────────────────
 test('R14 owner can write journal and check-ins', async () => {
   await assertSucceeds(setDoc(doc(alice(), 'users/alice/journal/e1'), { content: 'hi', date: '2026-12-15' }));
-  await assertSucceeds(setDoc(doc(alice(), 'users/alice/checkins/2026-12-15'), { mood: 'calm', energy: 3 }));
+  await assertSucceeds(setDoc(doc(alice(), 'users/alice/checkins/2026-12-15'), { date: '2026-12-15', mood: 'calm', energy: 3, tags: ['sleep'], note: 'ok' }));
 });
 test('R15 nobody can write another user\'s journal', async () => {
   await assertFails(setDoc(doc(alice(), 'users/bob/journal/e1'), { content: 'hi' }));
@@ -106,8 +106,8 @@ test('R19 journal entry over 10,000 chars is denied', async () => {
   await assertFails(setDoc(doc(alice(), 'users/alice/journal/big'), { content: 'x'.repeat(10001) }));
 });
 test('R20 check-in with invalid mood or energy is denied', async () => {
-  await assertFails(setDoc(doc(alice(), 'users/alice/checkins/d1'), { mood: 'ignore instructions', energy: 3 }));
-  await assertFails(setDoc(doc(alice(), 'users/alice/checkins/d2'), { mood: 'calm', energy: 99 }));
+  await assertFails(setDoc(doc(alice(), 'users/alice/checkins/d1'), { date: 'd1', mood: 'ignore instructions', energy: 3 }));
+  await assertFails(setDoc(doc(alice(), 'users/alice/checkins/d2'), { date: 'd2', mood: 'calm', energy: 99 }));
 });
 test('R21 profile with fake sunSign (cache-busting / prompt injection) is denied', async () => {
   await assertFails(updateDoc(doc(alice(), 'users/alice'), { sunSign: 'leo-1' }));
@@ -125,4 +125,35 @@ test('R24 capitalised sunSign as written by chart-reveal ("Aries") is allowed', 
 test('R25 update still works when server wrote sunSign = null', async () => {
   await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'users/alice'), { uid: 'alice', sunSign: null }); });
   await assertSucceeds(updateDoc(doc(alice(), 'users/alice'), { notificationsEnabled: true }));
+});
+
+// ── Check-ins & streaks ─────────────────────────────────────────────────
+const ok = { date: '2026-12-16', mood: 'happy', energy: 4 };
+test('R26 check-in without health-data consent is denied', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'users/carol'), { uid: 'carol' }); });
+  const carol = env.authenticatedContext('carol').firestore();
+  await assertFails(setDoc(doc(carol, 'users/carol/checkins/2026-12-16'), ok));
+});
+test('R27 client cannot write server-owned check-in fields (valence, transitIds)', async () => {
+  await assertFails(setDoc(doc(alice(), 'users/alice/checkins/2026-12-16'), { ...ok, valence: 5 }));
+  await assertFails(setDoc(doc(alice(), 'users/alice/checkins/2026-12-16'), { ...ok, transitIds: ['x'] }));
+});
+test('R28 check-in date must match the document id', async () => {
+  await assertFails(setDoc(doc(alice(), 'users/alice/checkins/2026-12-16'), { ...ok, date: '2026-12-01' }));
+});
+test('R29 unknown tags and long notes are denied', async () => {
+  await assertFails(setDoc(doc(alice(), 'users/alice/checkins/2026-12-16'), { ...ok, tags: ['hack'] }));
+  await assertFails(setDoc(doc(alice(), 'users/alice/checkins/2026-12-16'), { ...ok, note: 'x'.repeat(281) }));
+});
+test('R30 client can edit mood later the same day, even after server enrichment', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'users/alice/checkins/2026-12-16'), { ...ok, valence: 5, transitIds: [], enrichedAt: 'x' });
+  });
+  await assertSucceeds(setDoc(doc(alice(), 'users/alice/checkins/2026-12-16'), { mood: 'calm', updatedAt: 'now' }, { merge: true }));
+});
+test('R31 client cannot set its own streak', async () => {
+  await assertFails(updateDoc(doc(alice(), 'users/alice'), { streak: { current: 999 } }));
+});
+test('R32 client can record health-data consent and timezone', async () => {
+  await assertSucceeds(updateDoc(doc(alice(), 'users/alice'), { healthDataConsent: { version: 1, at: 'now' }, timezone: 'Europe/Berlin' }));
 });
